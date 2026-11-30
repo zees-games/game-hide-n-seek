@@ -12,6 +12,8 @@ func _ready() -> void:
 	platform.force_offline = force_offline
 	platform.spawned_fn = func() -> bool: return player != null and camera != null and camera.is_inside_tree()
 	platform.scoreboard_action = HsBindings.SCOREBOARD
+	# GameSpice Game compiles the map's world and prop shaders behind the loading cover.
+	platform.use_world_shader_warm = true
 	add_child(platform)
 	gate = platform.gate
 
