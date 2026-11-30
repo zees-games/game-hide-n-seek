@@ -198,12 +198,13 @@ func load_world() -> GSResult:
 	if absf(mpu - float(spec["metres_per_unit"])) > 1e-5:
 		GSLog.warn(CHANNEL, "a map's world was made at another scale; its boxes are drawn", {"map": String(wanted), "pack": mpu, "doc": spec["metres_per_unit"]})
 		return GSResult.fail(GSError.CODE_INVALID, "world pack scale differs", prefix)
-	attach_world(world, HsMapDoc.v3(spec["offset"]))
-	return GSResult.success(true)
+	await attach_world(world, HsMapDoc.v3(spec["offset"]))
+	return GSResult.success(drawn_world != null)
 
 
 ## Lays [param world] over the map at [param offset] (the importer's shift, undone): the box meshes and their contact shade
 ## out, the document's lamps freed when the bake holds them. Props, doors and toys stay drawn: they are this game's, not the pack's.
+## Built over frames behind the client's closed load gate ([GSMapSlicedBuild]; `--map_slice_ms=0` builds in one).
 func attach_world(world: GSMapBspMesh, offset: Vector3) -> void:
 	for child in _drawn.get_children():
 		if child.has_meta(BOX_BATCH) or String(child.name) == "ContactShade":
@@ -211,13 +212,17 @@ func attach_world(world: GSMapBspMesh, offset: Vector3) -> void:
 			child.queue_free()
 	var lamps := _drawn.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D)
 	var surfaces := HsPaths.rebase(SURFACES_ROOT)
-	drawn_world = GSMapDrawnWorld.attach(_drawn, world, {
+	var wanted := id()
+	var made: GSMapDrawnWorld = await GSMapSlicedBuild.drawn(_drawn, world, {
 		"transform": Transform3D(Basis.IDENTITY, offset),
 		"surfaces_root": surfaces if DirAccess.dir_exists_absolute(surfaces) else GSMapSurfaces.DEFAULT_ROOT,
 		"environment": _environment.environment if _environment != null else null,
 		"lamps": lamps,
 		"cloud": GSRegistry.get_service(&"gs_cloud_client"),
 	})
+	if made == null or id() != wanted:
+		return
+	drawn_world = made
 	world_credits = drawn_world.credits
 	GSLog.info(CHANNEL, "the map is drawn from its world pack", {"map": String(id()), "lit": drawn_world.lit != null, "credits": world_credits})
 
