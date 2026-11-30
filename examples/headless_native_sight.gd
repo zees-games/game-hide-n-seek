@@ -5,13 +5,9 @@ const HsGame := preload("../game/hs_game.gd")
 const HsPlayer := preload("../game/hs_player.gd")
 const HsBots := preload("../game/hs_bots.gd")
 
-## The stand-ins' bodies in sight in gs-sim (`HsBots.native_sight`, cvar `hs_native_sight`, on by default) answer exactly as the script does:
-## `_sees`, `_nearest_seen_seeker` and `_visible_prey` over every pair of bodies a live round has, on real maps with their
-## walls, props and toys, every few ticks, and every ask the bots make themselves under `sight_verify`. Then what one ask
-## costs either way, and the whole server tick with the mode flipped every few ticks in the same round. First, the cvar: bound through
-## gs-game's `GSGameNativeCvars.register_one`, it flips the static at runtime. With no library
-## the native half is skipped; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. Hit registration and lag
-## compensation are not touched.
+## The stand-ins' bodies in sight in gs-sim (`HsBots.native_sight`, cvar `hs_native_sight`) answer exactly as the script does.
+## What is compared and timed: docs/comment-notes.md. With no library the native half is skipped;
+## [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. Hit registration and lag compensation are not touched.
 
 const SECTIONS := 5
 const CHECKS := 15

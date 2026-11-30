@@ -1,10 +1,8 @@
 extends "hs_bots_move.gd"
 
-## Bodies in sight, natively: gs-sim's GSSimBodySight asks [method _sees], [method _nearest_seen_seeker] and
-## [method _visible_prey] over one table of the tick's bodies, each ask one call, every line of sight the same ray as
-## `_clear_between`. The table is written once a tick before the bots are driven ([method _sight_bind]); with no library,
-## [member native_sight] off or a body moved mid-tick, the script answers. `HS_SIGHT_VERIFY=1` asks the script beside
-## every native answer and keeps the script's (`headless_native_sight`).
+## Bodies in sight, natively: gs-sim's GSSimBodySight answers [method _sees], [method _nearest_seen_seeker] and
+## [method _visible_prey] from one table written per tick ([method _sight_bind]); with no library, [member native_sight]
+## off or a body moved mid-tick, the script answers. Details and `HS_SIGHT_VERIFY=1`: docs/comment-notes.md.
 
 const HsPaths := preload("hs_paths.gd")
 

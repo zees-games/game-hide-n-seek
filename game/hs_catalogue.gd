@@ -217,7 +217,7 @@ func _read_directory(root: String) -> int:
 
 
 ## The checked document in [param path] (a copy), or why it was refused. Parsed once per process while the file is
-## unchanged (GSMapDocCache, keyed by the file's stamp and the limits in force): every catalogue load used to parse
+## unchanged (GSMapDocCache, keyed by the file's stamp and the limits in force), so a catalogue load does not parse
 ## every map again.
 static func _load_doc(path: String, file: String) -> Variant:
 	var parse := func(text: String, origin: String) -> GSResult: return HsMapDoc.parse_json(text, origin)

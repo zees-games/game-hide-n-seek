@@ -1,0 +1,19 @@
+# Design notes moved out of the code
+
+The longer reasoning that used to sit above code in the files below, kept here when the comment was cut to its summary. Each entry starts with the line that stayed in the code.
+
+## `examples/headless_mapdrop.gd`
+
+- Maps handed to Hide & Seek outside the game (HsMapDrop through gs-map's GSMapDropIntake): checked, copied, listed. Through GSMapDropIntake API 26: a map document or a folder of them, dragged onto the window, dropped on the executable or named by `--map-path=`. Each is checked as the catalogue checks one, copied to user://maps and listed at once; anything else is refused out loud with what the game takes, and a client of a server refuses every drop.
+
+## `examples/headless_native_sight.gd`
+
+- The stand-ins' bodies in sight in gs-sim answer exactly as the script does. `HsBots.native_sight` (cvar `hs_native_sight`, on by default). `_sees`, `_nearest_seen_seeker` and `_visible_prey` over every pair of bodies a live round has, on real maps with their walls, props and toys, every few ticks, and every ask the bots make themselves under `sight_verify`. Then what one ask costs either way, and the whole server tick with the mode flipped every few ticks in the same round. First, the cvar: bound through gs-game's `GSGameNativeCvars.register_one`, it flips the static at runtime.
+
+## `game/hs_bots_sight.gd`
+
+- Bodies in sight, natively: gs-sim's GSSimBodySight. Each ask is one call over one table of the tick's bodies, every line of sight the same ray as `_clear_between`. The table is written once a tick before the bots are driven ([method _sight_bind]). `HS_SIGHT_VERIFY=1` asks the script beside every native answer and keeps the script's (`headless_native_sight`).
+
+## `game/hs_map_drop.gd`
+
+- Maps handed to Hide & Seek outside the game (drag, drop or `--map-path=`), through gs-map's GSMapDropIntake. A map document (`.json` of kind `hideseek_map`) or a folder holding some, through GSMapDropIntake (API 30). Solo only: each document is checked as the catalogue checks one ([method HsMapDoc.parse_json]), copied to `user://maps/<id>.json` (read on every start) and joins the open catalogue at once, so M offers it as "<name> (local)". A map document may also sit in a .zip (read in place). Anything else (a converted BSP folder, a text file) is refused out loud with what the game takes. The document finding is gs-map's GSMapDocDrop.

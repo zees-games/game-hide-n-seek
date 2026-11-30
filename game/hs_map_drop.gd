@@ -1,11 +1,8 @@
 extends RefCounted
 
-## Maps handed to Hide & Seek outside the game: a map document (`.json` of kind `hideseek_map`) or a folder holding
-## some, dragged onto the window, dropped on the executable or named by `--map-path=<path>`, through gs-map's
-## GSMapDropIntake (API 30). Solo only: each document is checked as the catalogue checks one ([method
-## HsMapDoc.parse_json]), copied to `user://maps/<id>.json` (read on every start) and joins the open catalogue at once,
-## so M offers it as "<name> (local)". A map document may also sit in a .zip (read in place). Anything else (a converted BSP
-## folder, a text file) is refused out loud with what the game takes. The document finding is gs-map's GSMapDocDrop.
+## Maps handed to Hide & Seek outside the game (drag, drop or `--map-path=`), through gs-map's GSMapDropIntake.
+## Solo only: a valid map document (also inside a .zip) is copied to `user://maps/<id>.json` and joins the catalogue;
+## the rest is refused. Details: docs/comment-notes.md.
 
 const HsConfig := preload("hs_config.gd")
 const HsMapDoc := preload("hs_map_doc.gd")

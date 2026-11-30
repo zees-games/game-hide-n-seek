@@ -1,9 +1,7 @@
 extends GSGameCheckSuite
 
-## Maps handed to Hide & Seek outside the game (HsMapDrop through gs-map's GSMapDropIntake, API 26): a map document or
-## a folder of them, dragged onto the window, dropped on the executable or named by `--map-path=`. Each is checked as the
-## catalogue checks one, copied to user://maps and listed at once; anything else is refused out loud with what the game
-## takes, and a client of a server refuses every drop.
+## Maps handed to Hide & Seek outside the game (HsMapDrop through gs-map's GSMapDropIntake): checked, copied, listed.
+## Anything else is refused out loud, and a client of a server refuses every drop. Details: docs/comment-notes.md.
 ## [codeblock] ./game.sh test headless_mapdrop [/codeblock]
 
 const HsCatalogue := preload("../game/hs_catalogue.gd")
