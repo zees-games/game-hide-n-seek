@@ -3,11 +3,20 @@ extends "hs_bots_move.gd"
 ## Bodies in sight, natively: gs-sim's GSSimBodySight asks [method _sees], [method _nearest_seen_seeker] and
 ## [method _visible_prey] over one table of the tick's bodies, each ask one call, every line of sight the same ray as
 ## `_clear_between`. The table is written once a tick before the bots are driven ([method _sight_bind]); with no library,
-## [member sight_mode] "script" or a body moved mid-tick, the script answers. `HS_SIGHT_VERIFY=1` asks the script beside
+## [member native_sight] off or a body moved mid-tick, the script answers. `HS_SIGHT_VERIFY=1` asks the script beside
 ## every native answer and keeps the script's (`headless_native_sight`).
 
-## "native" (the default; the script when the library lacks the module) or "script".
-static var sight_mode := "native"
+const HsPaths := preload("hs_paths.gd")
+
+## True (the default): the native table answers when the library has the module; false: the script. The cvar
+## `hs_native_sight` ([constant NATIVE_SWITCHES], bound by the module through gs-game's `GSGameNativeCvars`), read each tick.
+static var native_sight: bool = true
+## This game's native switches, as gs-game's [constant GSGameNativeCvars.SWITCHES] rows: `[cvar, script path, static name, help]`.
+## Rebased, so the module finds this script inside a mounted pack too.
+static var NATIVE_SWITCHES: Array[Array] = [
+	["hs_native_sight", HsPaths.rebase("res://game/hs_bots_sight.gd"), "native_sight",
+		"1: the stand-ins' bodies in sight (sees, nearest seeker, visible prey) are asked of gs-sim over one table a tick when its library is installed (the same answers to the bit); 0: in script. Without the library it is script either way"],
+]
 ## Ask the script beside every native answer, count and log every difference, and keep the script's.
 static var sight_verify := OS.get_environment("HS_SIGHT_VERIFY") == "1"
 ## Native asks checked against the script under [member sight_verify], and those that differed.
@@ -47,7 +56,7 @@ func _sight_native() -> Object:
 ## moves a body but [method _sight_stale]'s callers.
 func _sight_bind(players: Dictionary) -> void:
 	_sight_ready = false
-	if sight_mode != "native" or _sight_native() == null:
+	if not native_sight or _sight_native() == null:
 		return
 	var world: World3D = game.call("get_world_3d")
 	var layout: GSPhysicsLayout = game.get("physics")

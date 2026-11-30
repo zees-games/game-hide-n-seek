@@ -11,6 +11,11 @@ extends "hs_module_cmds.gd"
 ## points it at a directory of its own.
 static var punishments_file: String = ""
 
+const HsBotsSight := preload("hs_bots_sight.gd")
+## gs-game's runtime switches to the script path, and the API level whose `register_one` binds a game's own row.
+const NATIVE_CVARS := "res://addons/gs_game/runtime/gs_game_native_cvars.gd"
+const NATIVE_CVARS_LEVEL := 64
+
 
 func _map_config_keys() -> Dictionary:
 	return HsMapConfig.KEYS
@@ -248,6 +253,20 @@ func _add_tunables(world: HsGame) -> void:
 	# (easy, medium, hard, nightmare; medium by default) and every `bot_*` setting it bundles,
 	# the names every game in the family uses. On the game as metadata, never the registry.
 	var _bot_cvars := GSBotSettings.of(world).bind_cvars(add_cvar, GSConVar.FLAG_NOTIFY, add_command)
+	_bind_native_switches()
+
+
+## This game's native switches ([constant HsBotsSight.NATIVE_SWITCHES]: `hs_native_sight`) as cvars, bound the way gs-game binds
+## its shared ones ([GSGameModule] already offers `bot_native`, `motor_native` and the rest): `GSGameNativeCvars.register_one`,
+## gs-game API 64. Looked up by path, so a host on an older gs-game still loads this module; the switch then stays on.
+func _bind_native_switches() -> void:
+	if GSAddonApi.build_level("gs_game") < NATIVE_CVARS_LEVEL:
+		return
+	var cvars := load(NATIVE_CVARS) as Script
+	if cvars == null:
+		return
+	for row: Array in HsBotsSight.NATIVE_SWITCHES:
+		var _made: Variant = cvars.call(&"register_one", add_cvar, row, GSConVar.FLAG_ARCHIVE)  # perf-lint: allow dynamic_call once at load, by path for older hosts
 
 
 ## Every [HsConfig] field as an `hs_<field>` cvar, a cfg/ yml key and a workbench set. The cvars shipped server configs and map files already use under other names stay, as aliases of the field.
