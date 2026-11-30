@@ -52,6 +52,11 @@ const DEFAULT_ENV := {
 }
 
 
+## The limits a parse checks against, as one string (part of a cached parse's key: a change refuses or admits again).
+static func describe_limits() -> String:
+	return "%d,%d,%d,%d,%d,%d" % [max_boxes, max_props, max_lights, max_spawns, max_doors, max_toys]
+
+
 ## Reads a document from JSON text, and checks it.
 static func parse_json(text: String, origin: String = "") -> GSResult:
 	var json := JSON.new()

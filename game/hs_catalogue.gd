@@ -199,27 +199,45 @@ func _read_directory(root: String) -> int:
 	var loaded := 0
 
 	for file in files:
-		var text := FileAccess.get_file_as_string(root.path_join(file))
+		var got: Variant = _load_doc(root.path_join(file), file)
 
-		if text.is_empty():
-			refused[file] = "empty or unreadable"
+		if not got is Dictionary:
+			var why: String = got
+			refused[file] = why
 			continue
 
-		var parsed := HsMapDoc.parse_json(text, file)
+		var doc := got as Dictionary
 
-		if not parsed.ok:
-			refused[file] = parsed.error.message
-			GSLog.warn(CHANNEL, "a map was refused", {
-				"file": file, "why": parsed.error.message, "detail": parsed.error.detail,
-			})
-			continue
-
-		if _add(parsed.value, file):
+		if _add(doc, file):
 			loaded += 1
 			if root == USER_MAPS:
-				_local[StringName(str(parsed.value["id"]))] = true
+				_local[StringName(str(doc["id"]))] = true
 
 	return loaded
+
+
+## The checked document in [param path] (a copy), or why it was refused. Parsed once per process while the file is
+## unchanged (GSMapDocCache, keyed by the file's stamp and the limits in force): every catalogue load used to parse
+## every map again.
+static func _load_doc(path: String, file: String) -> Variant:
+	var salt := "%s|%s" % [HsMapDoc.KIND, HsMapDoc.describe_limits()]
+	var stamp := GSMapDocCache.stamp(path)
+	var out: Variant = GSMapDocCache.lookup(path, salt, stamp)
+	if out == null:
+		var text := FileAccess.get_file_as_string(path)
+		if text.is_empty():
+			out = "empty or unreadable"
+		else:
+			var parsed := HsMapDoc.parse_json(text, file)
+			if parsed.ok:
+				out = parsed.value
+			else:
+				out = parsed.error.message
+				GSLog.warn(CHANNEL, "a map was refused", {
+					"file": file, "why": parsed.error.message, "detail": parsed.error.detail,
+				})
+		GSMapDocCache.store(path, salt, out, stamp)
+	return (out as Dictionary).duplicate(true) if out is Dictionary else out
 
 
 func _add(doc: Dictionary, origin: String) -> bool:

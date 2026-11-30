@@ -77,6 +77,9 @@ var world_credits: String = ""
 ## The converted map's displacement ground (the document's `terrain`), or null.
 var terrain: GSMapTerrain = null
 var _solid: StaticBody3D = null
+## Spreads the solid boxes over [member _solid] and part bodies under it (GSMapShapeChunks: Godot frees a body of n
+## shapes in O(n^2), so a big converted map on one body took minutes to free).
+var _solid_chunks: GSMapShapeChunks = null
 var _furniture: StaticBody3D = null
 var _drawn: Node3D = null
 ## The boxes the contact shade is built from, gathered by the box and furniture builders.
@@ -106,6 +109,7 @@ func build(p_doc: Dictionary) -> GSResult:
 	_solid.name = "Solid"
 	add_child(_solid)
 	_put_on(_solid, &"world")
+	_solid_chunks = GSMapShapeChunks.new(_solid, -1, _put_on_world)
 
 	_furniture = StaticBody3D.new()
 	_furniture.name = "Furniture"
@@ -160,6 +164,7 @@ func clear() -> void:
 	_bounds = AABB()
 	terrain = null
 	_solid = null
+	_solid_chunks = null
 	_furniture = null
 	doors = null
 	toys = null
@@ -240,6 +245,10 @@ func _build_toys() -> void:
 		GSLog.warn(CHANNEL, "a map's toys would not build", {"map": String(id()), "why": built.error.message})
 
 
+func _put_on_world(part: StaticBody3D) -> void:
+	_put_on(part, &"world")
+
+
 func _put_on(body: CollisionObject3D, layer: StringName) -> void:
 	if physics == null:
 		return
@@ -301,7 +310,7 @@ func _build_boxes() -> void:
 			# What a footstep on it sounds like (gs-audio's GSAudioFootsteps reads the hit
 			# shape's meta; "stone", "hedge", "fabric" and the rest fold onto its surfaces).
 			shape.set_meta(&"surface", str(box.get("mat", "")))
-			_solid.add_child(shape)
+			_solid_chunks.add(shape)
 
 		if not draw_world or not bool(box.get("visible", true)):
 			continue
