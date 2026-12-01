@@ -11,6 +11,11 @@ const HsPaths := preload("hs_paths.gd")
 
 const CHANNEL := "hs.map"
 
+## Props whose longest side is under this many metres cast no sun shadow, and the sun's cascades (gs-game
+## GSGameShadowRules; `cl_prop_shadow_min` / `cl_shadow_splits` override them, -1 keeps these, 0 the old way).
+const PROP_SHADOW_MIN := 1.0
+const SUN_SHADOW_SPLITS := 2
+
 ## Where a document's converted world pack is: hide-n-seek-maps/world, linked; rebased.
 const WORLD_ROOT := "res://world"
 
@@ -47,6 +52,7 @@ var baked: LightmapGI = null
 func _init() -> void:
 	log_channel = CHANNEL
 	bake_boxes = true
+	GSGameShadowRules.set_game_defaults(PROP_SHADOW_MIN, SUN_SHADOW_SPLITS)
 	# The ambient is a near-neutral pale grey, not the map's own colour: a cool fill turned every room lavender.
 	ambient_mix = 0.0
 
@@ -70,7 +76,11 @@ func _build_moving() -> void:
 	toys = _make_toys() as GSPropBodyBox
 
 
+## Small props and door handles lose their live sun shadow, except while the bake tool builds what it bakes (the bake keeps theirs).
 func _after_environment() -> void:
+	if use_bakes:
+		var _cut := GSGameShadowRules.trim_props(_drawn) + GSGameShadowRules.trim_props(doors)
+	GSGameShadowRules.apply_splits(_sun)
 	_attach_bake()
 
 
