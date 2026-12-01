@@ -2,14 +2,10 @@
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
 game/hs_ambience.gd::cvar_types::alloc	1
 game/hs_ambience.gd::cvar_types::untyped_array	2
-game/hs_audio.gd::<members>::untyped_array	1
-game/hs_audio.gd::_flat::string_build	1
-game/hs_audio.gd::_taunt_stream::alloc	1
-game/hs_audio.gd::_taunt_stream::string_build	1
 game/hs_audio.gd::describe::untyped_array	1
 game/hs_audio.gd::ids::alloc	1
 game/hs_audio.gd::keep_walkers::untyped_array	1
-game/hs_audio.gd::on_map_doc::untyped_array	4
+game/hs_audio.gd::on_map_doc::untyped_array	2
 game/hs_audio.gd::sound_recipes::alloc	1
 game/hs_audio.gd::sound_recipes::untyped_array	1
 game/hs_avatars.gd::_site_skin::string_build	1
@@ -261,8 +257,6 @@ game/hs_doors.gd::panel_ends::string_build	1
 game/hs_doors.gd::panel_ends::untyped_array	1
 game/hs_doors.gd::panel_transform::string_build	2
 game/hs_doors.gd::panel_transform::untyped_array	1
-game/hs_figure.gd::describe::untyped_array	1
-game/hs_figure.gd::set_motion::untyped_array	1
 game/hs_flashlight.gd::starts_on::alloc	1
 game/hs_flashlight.gd::starts_on::untyped_array	2
 game/hs_game.gd::_apply_gravity::singleton_lookup	1

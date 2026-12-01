@@ -1,15 +1,17 @@
-extends Node
+extends GSGameAudio
 
 const HsAmbience := preload("hs_ambience.gd")
 const HsPaths := preload("hs_paths.gd")
 
 ## What this game makes a noise about, and the noise, on the client. Never on a server, and never deciding anything.
 ## In a hiding game the sounds ARE the game: a taunt is heard where the hider is, a catch has its own noise, and the seekers' release is a horn every hider hears.
-## [method sound_catalogue] names the ids and paths under `audio/` and [method sound_recipes] the synthesised stand-in for each until an `.ogg` is dropped in ([GSAudioSinkGodot] consults the file first). Taunts are CC0 files in `taunts/`, played from an [AudioStreamPlayer3D] on the hider.
+## [method sound_catalogue] names the ids and paths under `audio/` and [method sound_recipes] the synthesised stand-in for each until an `.ogg` is dropped in ([GSAudioSinkGodot] consults the file first). Taunts are CC0 files in `taunts/`, played from a pooled voice on the hider. The scaffolding is gs-audio's [GSGameAudio].
 
 const CHANNEL := "hs.audio"
 
 static var SOUND_DIR := HsPaths.rebase("res://audio")
+
+var _taunts: Dictionary[String, AudioStream] = {}
 
 ## A round begins and the hiders scatter.
 const HIDE := &"hide"
@@ -25,19 +27,6 @@ const ROUND_WON := &"round_won"
 const ROUND_LOST := &"round_lost"
 const UI_CLICK := &"ui_click"
 const UI_DENY := &"ui_deny"
-
-var manager: GSAudioManager = null
-
-## Everybody's footsteps by what they stand on, and the bed under the whole game: gs-audio's
-## stock (Kenney's footsteps, generated beds, all CC0; the addon's stock/CREDITS.md).
-var steps: GSAudioFootsteps = null
-var ambience: GSAudioAmbience = null
-
-## Quiet moods under the map (gs-audio's stock set); the old bed plays only when none loaded.
-var ambient: GSAmbienceDirector = null
-
-## path -> AudioStream, the taunts loaded so far.
-var _taunts: Dictionary = {}
 
 
 static func ids() -> Array[StringName]:
@@ -74,22 +63,9 @@ static func sound_catalogue() -> GSAudioCatalogue:
 
 	# The map's toys: gs-props' stock toy sounds (Kenney, CC0, and a horn made for it), shipped
 	# in the addon, each carrying as far as its row says.
-	for row: Dictionary in GSPropBodySounds.rows():
-		var toy := _placed(row["id"], float(row["distance"]), 6.0, 4, 40, float(row["pitch_min"]), float(row["pitch_max"]))
-		toy.path = row["path"]
-		toy.variants = row["variants"]
-		toy.gain_db = float(row["gain_db"])
-		toy.cooldown_ms = int(row["cooldown_ms"])
-		c.add(toy)
-
+	var _toys := GSGameAudio.add_rows(c, GSPropBodySounds.rows(), 0.0, 6.0, 4, 40)
 	# A body landing: gs-player-char's stock death sounds (Kenney, CC0), shipped in the addon.
-	for row: Dictionary in GSPlayerDeathSounds.rows():
-		var fall := _placed(row["id"], 45.0, 8.0, 3, 50, float(row["pitch_min"]), float(row["pitch_max"]))
-		fall.path = row["path"]
-		fall.variants = row["variants"]
-		fall.gain_db = float(row["gain_db"])
-		fall.cooldown_ms = int(row["cooldown_ms"])
-		c.add(fall)
+	var _falls := GSGameAudio.add_rows(c, GSPlayerDeathSounds.rows(), 45.0, 8.0, 3, 50)
 	return c
 
 
@@ -130,78 +106,29 @@ static func _placed(
 	id: StringName, max_distance: float, unit_size: float, concurrent: int, priority: int,
 	pitch_min: float, pitch_max: float
 ) -> GSAudioDef:
-	var def := GSAudioDef.new()
-	def.id = id
-	def.path = "%s/%s.ogg" % [SOUND_DIR, String(id)]
-	def.kind = GSAudioDef.Kind.POSITIONAL_3D
-	def.bus = &"SFX"
-	def.max_distance = max_distance
-	def.unit_size = unit_size
-	def.max_concurrent = concurrent
-	def.priority = priority
-	def.pitch_min = pitch_min
-	def.pitch_max = pitch_max
-	return def
+	return GSGameAudio.make_placed_def(id, SOUND_DIR, max_distance, unit_size, concurrent, priority, pitch_min, pitch_max)
 
 
 static func _flat(id: StringName, bus: StringName, concurrent: int, priority: int) -> GSAudioDef:
-	var def := GSAudioDef.new()
-	def.id = id
-	def.path = "%s/%s.ogg" % [SOUND_DIR, String(id)]
-	def.bus = bus
-	def.max_concurrent = concurrent
-	def.priority = priority
-	return def
+	return GSGameAudio.make_flat_def(id, SOUND_DIR, bus, concurrent, priority)
 
 
 func setup() -> GSResult:
-	manager = GSAudioManager.new()
-	manager.name = "Audio"
-	manager.catalogue = sound_catalogue()
-	manager.mixer = GSAudioMixer.new()
-	manager.register_as_service = false
-	manager.voices = 24
 	# Measured toward the family's -17 LUFS (gs-audio docs/loudness.md): a 40 s stand-in round read -27.1 LUFS, -19.4 at +13 and -17.9 at +15.
 	# The bed level is gs-audio's default and the map document's ambient.level.
-	manager.loudness_trim_db = 15.0
-	add_child(manager)
-
-	var ready_now := manager.setup()
-
+	var ready_now := setup_manager(sound_catalogue(), 24, 15.0, "hideseek audio")
 	if not ready_now.ok:
-		return ready_now.wrap("hideseek audio")
-
-	steps = GSAudioFootsteps.new()
-	steps.name = "Footsteps"
-	steps.manager = manager
-	steps.default_surface = &"concrete"
-	add_child(steps)
-	ambience = GSAudioAmbience.new()
-	ambience.name = "Ambience"
-	ambience.manager = manager
-	ambience.fallback_bed = &"amb_outdoor"
-	add_child(ambience)
-	ambient = GSAmbienceDirector.new()
-	ambient.name = "Ambient"
-	ambient.manager = manager
-	ambient.default_mood = HsAmbience.DEFAULT_MOOD
+		return ready_now
+	setup_footsteps(&"concrete")
+	setup_beds(&"amb_outdoor")
+	setup_moods(HsAmbience.DEFAULT_MOOD, HsAmbience.make_rules(), &"amb_outdoor")
 	ambient.prefix_moods = HsAmbience.PREFIX_MOODS
-	ambient.rules = HsAmbience.make_rules()
-	ambient.beds = ambience
-	add_child(ambient)
-	var _moods := ambient.setup()
-	ambient.follow_settings(null)
-	if not ambient.has_moods():
-		ambience.set_map_bed(&"amb_outdoor")
-
-	var godot_sink := manager.sink as GSAudioSinkGodot
-
-	if godot_sink != null:
-		godot_sink.bank = GSAudioSynth.bank(manager.catalogue, sound_recipes())
+	var sink := godot_sink()
+	if sink != null:
+		sink.bank = GSAudioSynth.bank(manager.catalogue, sound_recipes())
 		GSLog.info(CHANNEL, "no audio files; synthesised stand-ins are in use", {
 			"ids": sound_recipes().size(), "dir": SOUND_DIR,
 		})
-
 	return GSResult.success(null)
 
 
@@ -228,21 +155,7 @@ const MAP_SOUND := {
 ## no map has to list its rooms twice.
 func on_map_doc(id: StringName, doc: Dictionary) -> void:
 	var row: Array = MAP_SOUND.get(id, [&"amb_outdoor", &"concrete"])
-	if ambient != null and ambient.has_moods():
-		ambient.on_map(id, doc)
-	on_map(StringName(str(doc.get("ambience", row[0]))), StringName(str(doc.get("surface", row[1]))))
-	if ambience == null or (ambient != null and ambient.has_moods()):
-		return
-	ambience.clear_zones()
-	for box: Variant in doc.get("boxes", []):
-		if not (box is Dictionary) or not (str(box.get("mat", "")) in ["ceiling", "roof"]):
-			continue
-		var at: Array = box.get("at", [0, 0, 0])
-		var size: Array = box.get("size", [0, 0, 0])
-		var top := float(at[1]) + float(size[1]) * 0.5
-		var low := top - 6.0
-		ambience.add_zone(AABB(Vector3(float(at[0]) - float(size[0]) * 0.5, low, float(at[2]) - float(size[2]) * 0.5),
-			Vector3(float(size[0]), top - low, float(size[2]))), &"amb_indoor")
+	on_map_document(id, doc, row[0], row[1])
 
 
 ## Everybody this client knows steps, once a frame: players and bots alike.
@@ -251,57 +164,19 @@ func keep_walkers(bodies: Array) -> void:
 		steps.keep(bodies)
 
 
-## A map arrived: its bed and its ground. Empty keeps what is playing.
-func on_map(bed: StringName, surface: StringName = &"") -> void:
-	if ambience != null and bed != &"" and (ambient == null or not ambient.has_moods()):
-		ambience.set_map_bed(bed)
-	if steps != null and surface != &"":
-		steps.default_surface = surface
-
-
-func listen_from(at: Vector3) -> void:
-	if manager != null:
-		manager.listener_position = at
-
-
 ## A taunt from [param from], which it follows. [param sound] is the path in the taunt list,
-## relative to this game's root; [param range_metres] is how far it carries. Returns the player
-## made, or null when there was nothing to play.
+## relative to this game's root; [param range_metres] is how far it carries. Returns the voice
+## (pooled: it goes back when it finishes), or null when there was nothing to play.
 func taunt(from: Node3D, sound: String, range_metres: float) -> AudioStreamPlayer3D:
 	if from == null or sound == "":
 		return null
-
-	var stream := _taunt_stream(sound)
-
-	if stream == null:
-		return null
-
-	var voice := AudioStreamPlayer3D.new()
-	voice.name = "Taunt"
-	voice.stream = stream
-	voice.bus = &"SFX"
-	voice.max_distance = range_metres
-	voice.unit_size = range_metres * 0.18
-	voice.position = Vector3(0.0, 0.6, 0.0)
-	from.add_child(voice)
-	voice.finished.connect(voice.queue_free)
-
-	if voice.is_inside_tree():
-		voice.play()
-
-	return voice
+	var stream: AudioStream = _taunts.get(sound) if _taunts.has(sound) else _load_taunt(sound)
+	return play_attached(from, stream, range_metres, range_metres * 0.18, Vector3(0.0, 0.6, 0.0), &"SFX", &"Taunt")
 
 
-func _taunt_stream(sound: String) -> AudioStream:
-	if _taunts.has(sound):
-		return _taunts[sound]
-
-	var path := HsPaths.rebase("res://" + sound.trim_prefix("res://"))
-	var stream: AudioStream = load(path) as AudioStream if ResourceLoader.exists(path) else null
-
-	if stream == null:
-		GSLog.warn(CHANNEL, "a taunt's sound is missing", {"path": path})
-
+# A taunt's stream by its list path, rebased once (null when the file is missing; cached too).
+func _load_taunt(sound: String) -> AudioStream:
+	var stream := cached_stream(HsPaths.rebase("res://" + sound.trim_prefix("res://")))
 	_taunts[sound] = stream
 	return stream
 
@@ -337,27 +212,15 @@ func deny() -> bool:
 	return _flat_play(UI_DENY)
 
 
-## A toy's sound (gs-props' toys): a bounce, a knock, a switch, a honk, where it happened.
-func on_toy(id: StringName, at: Vector3, strength: float) -> bool:
-	return _at(id, at, clampf(strength, 0.25, 1.0))
-
-
-## A dead body's sound (gs-player-char's ragdolls), where it landed.
-func on_body(id: StringName, at: Vector3, volume: float) -> bool:
-	return _at(id, at, clampf(volume, 0.3, 1.0))
-
-
 func _at(id: StringName, at: Vector3, volume: float = 1.0) -> bool:
-	return manager != null and manager.play_at(id, at, volume) != 0
+	return play_at_point(id, at, volume)
 
 
 func _flat_play(id: StringName) -> bool:
-	return manager != null and manager.play(id) != 0
+	return play_flat(id)
 
 
 func describe() -> Dictionary:
-	return {
-		"ids": ids().size(),
-		"taunts_loaded": _taunts.size(),
-		"device": manager != null and manager.sink is GSAudioSinkGodot,
-	}
+	var out := describe_base()
+	out["ids"] = ids().size()
+	return out
