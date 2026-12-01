@@ -4,3 +4,5 @@
 game/*.gd
 # Run once (setup, config, cvar tables, descriptions), not per tick:
 cold+: ^(_ready|_init|_enter_tree|_exit_tree|setup.*|_setup.*|configure.*|describe.*|cvar_specs|specs|parse_.*|_parse_.*|load_.*|_load_.*|to_config|from_.*)$
+# GSMapBoxWorld build hooks: run once per map build, never per tick
+cold+: ^(_describe_counts|_box_material|_after_environment|light_fingerprint)$

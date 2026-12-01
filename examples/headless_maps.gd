@@ -589,12 +589,12 @@ func _test_drawn_worlds(ids: Array) -> void:
 		var game := await _world(StringName(id), true)
 		var batches_before := 0
 		for child in game.map.get_node("Drawn").get_children():
-			batches_before += 1 if child.has_meta(&"hs_box_batch") else 0
+			batches_before += 1 if child.has_meta(GSMapBoxWorld.META_BOX_BATCH) else 0
 		var got: GSResult = await game.map.load_world()
 		var drawn: Node3D = game.map.drawn_world.root if game.map.drawn_world != null else null
 		var boxes_left := 0
 		for child in game.map.get_node("Drawn").get_children():
-			if child.has_meta(&"hs_box_batch") and not child.is_queued_for_deletion():
+			if child.has_meta(GSMapBoxWorld.META_BOX_BATCH) and not child.is_queued_for_deletion():
 				boxes_left += 1
 		_check(got.ok and got.value == true and drawn != null and batches_before > 0 and boxes_left == 0, "%s: the pack is drawn in place of the boxes" % id,
 			"%s, %d of %d box meshes left" % [str(got.value) if got.ok else got.error.message, boxes_left, batches_before])

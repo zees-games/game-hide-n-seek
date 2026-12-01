@@ -190,6 +190,12 @@ func _bind_rule_cvars(world: HsGame) -> void:
 		add_cvar, GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED
 	)
 
+	# hs_sun_shadow_distance: gs-lighting's sun shadow reach for a map that names none (GSMapBoxWorld), 60 m as
+	# every map had. REPLICATED, because only a client draws the sun.
+	var _sun := GSLightProfile.bind_cvars(
+		add_cvar, GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED, "hs_sun_shadow_distance", 60.0
+	)
+
 	# mp_forcecamera, mp_freeroam, mp_freeroam_speed: gs-spectate's rules, so spectators
 	# free-roam unless an operator says otherwise. REPLICATED, because each client flies its
 	# own spectator camera under them (HsClient.toggle_roam).

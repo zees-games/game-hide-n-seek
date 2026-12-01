@@ -73,6 +73,22 @@ static func parse_json(text: String, origin: String = "") -> GSResult:
 	return validate(json.data as Dictionary)
 
 
+## The map's `environment` over [constant DEFAULT_ENV]. The sun's shadow reach is kept only when the map names one
+## (GSMapBoxWorld.sun_shadow_distance), else the hs_sun_shadow_distance cvar decides; it is absent from DEFAULT_ENV so a
+## map without it keeps its bake fingerprint.
+static func _parse_environment(given: Variant) -> Dictionary:  # perf-lint: allow untyped_array (mixed float/array values, as DEFAULT_ENV)
+	var env := DEFAULT_ENV.duplicate(true)
+
+	if given is Dictionary:
+		for key: String in DEFAULT_ENV:
+			if (given as Dictionary).has(key):
+				var value: Variant = (given as Dictionary)[key]
+				env[key] = _floats(value, 3) if DEFAULT_ENV[key] is Array else float(value)
+		if (given as Dictionary).has("sun_shadow_distance"):
+			env["sun_shadow_distance"] = maxf(float((given as Dictionary)["sun_shadow_distance"]), 0.0)
+	return env
+
+
 ## Checks a document and returns a normalised copy of it: every optional field present, every
 ## position three numbers.
 static func validate(source: Dictionary) -> GSResult:
@@ -101,16 +117,7 @@ static func validate(source: Dictionary) -> GSResult:
 		"kill_y": float(source.get("kill_y", -30.0)),
 	}
 
-	var env := DEFAULT_ENV.duplicate(true)
-	var given: Variant = source.get("environment", {})
-
-	if given is Dictionary:
-		for key: String in DEFAULT_ENV:
-			if (given as Dictionary).has(key):
-				var value: Variant = (given as Dictionary)[key]
-				env[key] = _floats(value, 3) if DEFAULT_ENV[key] is Array else float(value)
-
-	doc["environment"] = env
+	doc["environment"] = _parse_environment(source.get("environment", {}))
 
 	var boxes: Array = []
 	for raw: Variant in source.get("boxes", []):
