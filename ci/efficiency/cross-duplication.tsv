@@ -17,9 +17,7 @@ game/hs_controller.gd	33
 game/hs_doors.gd	42
 game/hs_game.gd	39
 game/hs_game_rotation.gd	35
-game/hs_hud.gd	37
-game/hs_map.gd	174
-game/hs_map_doc.gd	119
+game/hs_map_doc.gd	82
 game/hs_materials.gd	340
 game/hs_player.gd	65
 game/hs_props.gd	127

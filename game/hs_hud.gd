@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends GSGameHud
 
 const HsGame := preload("hs_game.gd")
 const HsPlayer := preload("hs_player.gd")
@@ -9,15 +9,15 @@ const HsController := preload("hs_controller.gd")
 ## The blindfold is a black rect UNDER every widget, since seekers still see the HUD and menus; the world behind it is not drawn, and a blindfolded seeker is also held by a server-owned modifier (see [HsController], [HsInterest]) so it does not rely on an honest client.
 ## The clock is a [GSScoreStrip] and the door prompt a [GSKeyPrompt]. Hints read the bindings table the Controls page edits, so a rebound key is never a lie.
 
-const BLIND_FADE_SEC := 0.25
-const BLIND_COLOUR := Color(0.01, 0.01, 0.015)
-
 ## The blindfold is not quite black: a seeker should be able to tell it from a client that
 ## stopped drawing.
 const BLINDFOLD_COLOUR := Color(0.03, 0.025, 0.04)
 
 ## Seconds left at which the clock turns red.
 const LOW_CLOCK_SEC := 10.0
+
+## [method changed] slot for the blindfold's countdown.
+const BLINDFOLD_LINE := 0
 
 ## The map name's pale blue, which is also the glance pieces' highlight.
 const MAP_COLOUR := Color(0.80, 0.88, 0.98)
@@ -34,19 +34,8 @@ static func piece_theme() -> Theme:
 	return t
 
 
-## The Escape menu, whose theme this HUD follows (gs-menu's `follow_hud`): the menu sets the theme on the HUD's root and applies the player's HUD size.
-## Duck-typed and called by name, for a client shell older than gs-menu 7.
-var _menu: Object = null
-
-
-func follow_menu(menu: Object) -> void:
-	_menu = menu
-	_follow()
-
-
-func _follow() -> void:
-	if _root != null and _menu != null and _menu.has_method(&"follow_hud"):
-		_menu.call(&"follow_hud", _root, piece_theme())
+func _hud_theme() -> Theme:
+	return piece_theme()
 
 
 var game: HsGame = null
@@ -55,22 +44,14 @@ var player: HsPlayer = null
 ## `func(action: StringName) -> String`: the key an action is on, from the bindings.
 var key_fn: Callable = Callable()
 
-## What a player who is out is looking at, and the keys that change it. Empty while playing.
-var watching_label: Label = null
-
-## An administrator's `blind`, over the world and under the HUD.
-var blind_overlay: ColorRect = null
-
 ## The seekers' blindfold while the hiders hide, under the HUD's widgets.
 var blindfold: ColorRect = null
 
-var _root: Control = null
 ## The clock, the hiders hidden and the seekers either side of it, and the caption and map
 ## name under it.
 var strip: GSScoreStrip = null
 ## "Open the pantry door" with the use key drawn as a key, while one is in reach.
 var prompt: GSKeyPrompt = null
-var _shout: Label = null
 var _hints: Label = null
 var _disc: Panel = null
 var _disc_label: Label = null
@@ -84,7 +65,6 @@ var _meter_fill: ColorRect = null
 var _meter_label: Label = null
 var _blindfold_label: Label = null
 var _crosshair: GSCrosshair = null
-var _shout_for: float = 0.0
 
 
 func bind(p_game: HsGame, p_player: HsPlayer) -> void:
@@ -105,16 +85,10 @@ func _rect(c: Control, preset: Control.LayoutPreset, left: float, top: float, ri
 
 
 func _build() -> void:
-	# A full-rect Control between the CanvasLayer and the labels: a CanvasLayer does not lay its
-	# children out, so anchors on a Label parented straight to one resolve against nothing.
-	_root = Control.new()
-	_root.name = "Screen"
-	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_root)
+	_build_screen()
 
 	blindfold = _cover("Blindfold", BLINDFOLD_COLOUR)
-	blind_overlay = _cover("Blind", BLIND_COLOUR)
+	_build_blind()
 
 	_blindfold_label = _label(30)
 	_rect(_blindfold_label, Control.PRESET_CENTER, -520.0, -40.0, 520.0, 40.0)
@@ -209,84 +183,17 @@ func _build_disc() -> void:
 
 func _build_crosshair() -> void:
 	# A dot, as before: no arms, no outline, no spread.
-	_crosshair = GSCrosshair.new()
-	_crosshair.name = "Crosshair"
-	_crosshair.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_crosshair.length = 0.0
-	_crosshair.base_gap = 0.0
-	_crosshair.top_arm = false
-	_crosshair.dynamic = false
-	_crosshair.outline = false
-	_crosshair.dot_radius = 3.0
-	_crosshair.colour = Color(1.0, 1.0, 1.0, 0.75)
-	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if GSAddonApi.build_level("gs_ui") >= 14:
-		_crosshair.set(&"alive_source", func() -> bool: return player != null and player.is_alive())
+	_crosshair = dot_crosshair(func() -> bool: return player != null and player.is_alive())
 	_root.add_child(_crosshair)
 
 
-func _cover(cover_name: String, colour: Color) -> ColorRect:
-	var rect := ColorRect.new()
-	rect.name = cover_name
-	rect.color = colour
-	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.modulate.a = 0.0
-	rect.visible = false
-	_root.add_child(rect)
-	return rect
-
-
 func _bar(colour: Color) -> ColorRect:
-	var rect := ColorRect.new()
-	rect.color = colour
-	rect.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	rect.offset_left = 112.0
-	rect.offset_right = 312.0
-	rect.offset_top = -234.0
-	rect.offset_bottom = -226.0
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.visible = false
-	_root.add_child(rect)
-	return rect
+	return _bar_at(colour, Control.PRESET_BOTTOM_LEFT, 112.0, -234.0, 312.0, -226.0)
 
 
 func _centre_bar(colour: Color) -> ColorRect:
-	var rect := ColorRect.new()
-	rect.color = colour
-	rect.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	rect.offset_left = -120.0
-	rect.offset_right = 120.0
 	# Under the door prompt's plate (14 to 46), which a hider can have up at the same time.
-	rect.offset_top = 54.0
-	rect.offset_bottom = 64.0
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.visible = false
-	_root.add_child(rect)
-	return rect
-
-
-func _label(size: int) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_constant_override("outline_size", 6)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(label)
-	return label
-
-
-func set_watching(text: String) -> void:
-	if watching_label != null:
-		watching_label.text = text
-
-
-## One line in the middle of the screen, for a few seconds.
-func shout(text: String, seconds: float = 3.5) -> void:
-	if _shout == null:
-		return
-
-	_shout.text = text
-	_shout_for = seconds
+	return _bar_at(colour, Control.PRESET_CENTER, -120.0, 54.0, 120.0, 64.0)
 
 
 func _process(delta: float) -> void:
@@ -329,10 +236,7 @@ func _process(delta: float) -> void:
 	_draw_door_prompt()
 	_crosshair.suppressed = is_blindfolded()
 
-	if _shout_for > 0.0:
-		_shout_for -= delta
-		if _shout_for <= 0.0:
-			_shout.text = ""
+	tick_shout(delta)
 
 
 func _draw_disc(side: int) -> void:
@@ -464,13 +368,9 @@ func present_blind(delta: float) -> void:
 	if blind_overlay == null:
 		return
 
-	var step := maxf(delta, 0.0) / BLIND_FADE_SEC
-	blind_overlay.modulate.a = move_toward(blind_overlay.modulate.a, 1.0 if is_blind() else 0.0, step)
-	blind_overlay.visible = blind_overlay.modulate.a > 0.0
-
+	super.present_blind(delta)
 	var folded := is_blindfolded()
-	blindfold.modulate.a = move_toward(blindfold.modulate.a, 1.0 if folded else 0.0, step)
-	blindfold.visible = blindfold.modulate.a > 0.0
+	fade(blindfold, folded, delta)
 
 	if _blindfold_label != null:
 		_blindfold_label.visible = folded
@@ -479,7 +379,8 @@ func present_blind(delta: float) -> void:
 			var left := game.seconds_left()
 			# The strip's own words, so the two clocks on a seeker's screen never disagree by
 			# the second one rounds down and the other up.
-			_blindfold_label.text = "Counting while they hide\n%s" % GSScoreStrip.clock_text(left)
+			if changed(BLINDFOLD_LINE, int(ceilf(maxf(left, 0.0)))):
+				_blindfold_label.text = "Counting while they hide\n%s" % GSScoreStrip.clock_text(left)
 
 
 func is_blind() -> bool:
