@@ -47,7 +47,7 @@ Taunts are prop hunt's (`GSPropTaunts`): hiders only, from the seek on, forced a
 
 ## The HUD's glance pieces are gs-ui's
 
-The clock is a `GSScoreStrip` with the hiders still hidden and the seekers as its two side plates, in the sides' colours, and "Hiders win in · <map>" under it (the blindfold's own clock uses `GSScoreStrip.clock_text`, so the two never disagree by a second). The door prompt under the crosshair is a `GSKeyPrompt`, "Open the toilet door" with the use key as bound drawn as a key; the sight meter sits under it, because a hider can have both up at once. The disc with the side's letter stays: nobody here has health, and the letter is the side. Colours from `HsHud.piece_theme()`. `tools/shot.sh --view=door` renders the prompt. Naming these classes makes the pack need a client shell with gs-ui API level 4; the derived `requires.json` asks for it and `headless_run` checks it.
+The clock is a `GSScoreStrip` with the hiders still hidden and the seekers as its two side plates, in the sides' colours, and "until hiders win · <map>" under it (the blindfold's own clock uses `GSScoreStrip.clock_text`, so the two never disagree by a second). The door prompt under the crosshair is a `GSKeyPrompt`, "Open the toilet door" with the use key as bound drawn as a key; the sight meter sits under it, because a hider can have both up at once. The disc with the side's letter stays: nobody here has health, and the letter is the side. Colours from `HsHud.piece_theme()`. `tools/shot.sh --view=door` renders the prompt. Naming these classes makes the pack need a client shell with gs-ui API level 4; the derived `requires.json` asks for it and `headless_run` checks it.
 
 ## Props collide as their shape
 
