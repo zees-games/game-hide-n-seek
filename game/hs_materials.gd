@@ -124,6 +124,16 @@ static func material_in(id: String, tint: Color, look: String) -> StandardMateri
 	return m
 
 
+## Water in a photographic map: gs-map's liquid shader (depth tint, sky reflection, grazing alpha) in place of the flat translucent speckle, which read as a blue void. Null when the surfaces are missing.
+static func water_in(look: String) -> Material:
+	if look != "pbr":
+		return null
+	if _surfaces == null:
+		var root := HsPaths.rebase(SURFACES_ROOT)
+		_surfaces = GSMapSurfaces.new(root if DirAccess.dir_exists_absolute(root) else GSMapSurfaces.DEFAULT_ROOT)
+	return _surfaces.liquid_material(&"water")
+
+
 static func ids() -> Array:
 	return SURFACES.keys()
 

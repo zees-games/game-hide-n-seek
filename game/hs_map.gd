@@ -58,7 +58,12 @@ func _init() -> void:
 
 
 func _box_material(mat: String, tint: Color) -> Material:
-	return HsMaterials.material_in(mat, tint, str(doc.get("look", "pastel")))
+	var look := str(doc.get("look", "pastel"))
+	if mat == "water":
+		var water := HsMaterials.water_in(look)
+		if water != null:
+			return water
+	return HsMaterials.material_in(mat, tint, look)
 
 
 func _is_transparent(mat: String) -> bool:
