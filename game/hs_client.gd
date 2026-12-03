@@ -16,6 +16,9 @@ func _ready() -> void:
 	platform.use_world_shader_warm = true
 	add_child(platform)
 	gate = platform.gate
+	# Lamps and the seekers' flashlights first light a material in play: the cover draws everything again under an
+	# omni, a spot and a shadowed light (all three of gs-core 62's GSLoadGate.warm_lights; by name for an older one).
+	gate.set(&"warm_lights", 7)
 
 	var config := HsConfig.new()
 	var binder := HsConfig.make_binder(config, config_file)
