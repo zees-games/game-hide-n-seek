@@ -240,3 +240,16 @@ Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 ## License
 
 MIT. See [LICENSE](LICENSE). The Kenney art is CC0, which is public domain.
+
+## Status: work in progress
+
+Hide n Seek is still a big work in progress and in active development. A lot of features work, but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 22k lines of GDScript, built on roughly 52 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
+
+| Works today | Not ready yet |
+| --- | --- |
+| Hide and seek rounds with a hiding phase, seekers and hiders who become seekers when caught | Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
+| Offline play against bots and a local dedicated server (`./game.sh`, `./game.sh online`) | Seekers carry nothing yet; special seeker items are planned |
+| Maps from hide-n-seek-maps | Bots do not plan routes to cut somebody off, and there is no stamina |
+| A full headless test suite (`./game.sh test`) | The round sounds are placeholders made in code |
+
+Report problems on the [issue tracker](https://github.com/zees-games/game-hide-n-seek/issues).
