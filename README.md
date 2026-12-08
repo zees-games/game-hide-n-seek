@@ -17,6 +17,52 @@ Hide n Seek is part of Zee's Games, open source multiplayer games built on the G
 | ![The moment of a catch](https://raw.githubusercontent.com/zees-games/game-hide-n-seek/main/docs/screenshots/caught.png)<br>The moment of a catch: the caught hider becomes a seeker. | ![The Tab scoreboard, hiders and seekers side by side.](https://raw.githubusercontent.com/zees-games/game-hide-n-seek/main/docs/screenshots/board.png)<br>The Tab scoreboard, hiders and seekers side by side. |
 | ![A map from above](https://raw.githubusercontent.com/zees-games/game-hide-n-seek/main/docs/screenshots/overview.png)<br>A map from above: Hollowmere Manor with its hedge maze and greenhouse. | ![The in-game map list (M).](https://raw.githubusercontent.com/zees-games/game-hide-n-seek/main/docs/screenshots/mapmenu.png)<br>The in-game map list (M). |
 
+## Download / Getting started
+
+The easiest path will be the bundled build on the [Releases page](https://github.com/zees-games/game-hide-n-seek/releases). A bundled build is coming with the next release; until the Releases page lists one, use the developer path below.
+
+1. Install [Godot 4.7](https://godotengine.org/download).
+2. Download the release zip from the Releases page and unzip it.
+3. Open the project in Godot and press play.
+
+### For developers: GameSpice bootstrap
+
+You need [Godot 4.7](https://godotengine.org/download). The game is built from many GameSpice addons, each in its own repository. The easiest way to get everything is [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons in:
+
+```bash
+git clone https://github.com/gamespice-platform/bootstrap.git
+cd gs-bootstrap
+./bootstrap.sh
+cd projects/game-hide-n-seek
+./game.sh
+```
+
+On Windows, run `bootstrap.ps1` and open the project in Godot.
+
+The maps come from the hide-n-seek-maps checkout, which bootstrap links into `maps/`. On a deployed server the game ships only its practice map, and the server owner picks the maps pack (`gamemann/hide-n-seek-maps`, or their own) in gs-server-deploy's `cfg/content.yml`.
+
+| Command | What it does |
+| --- | --- |
+| `./game.sh` | Play offline against bots (they hide when you seek, and seek when you hide) |
+| `./game.sh online` | Start a local server and the browser client, and print the link |
+| `./game.sh online down` | Stop them |
+| `./game.sh server` | Start a local dedicated server only |
+| `./game.sh test` | Check every script and run every test suite |
+| `./game.sh shot` | Save a screenshot to `screenshots/` (`tools/shot.sh` lists the views) |
+| `./game.sh help` | All options |
+
+`online` and `server` use [gs-server-deploy](https://github.com/gamespice-platform/server-deploy), which bootstrap clones next to this project. Run its `./setup.sh` once first.
+
+## What works today
+
+| Feature | State |
+| --- | --- |
+| Hide phase, seekers, hiders who become seekers when caught | works |
+| Offline play against bots and local dedicated server | works |
+| Maps from hide-n-seek-maps | partial |
+| Special seeker items | planned |
+| Headless test suite (`./game.sh test`) | works |
+
 ## How it plays
 
 Each round starts with the hide. The hiders get 40 seconds by default to find a spot while the seekers stand at their spawn with a black screen (they still see their HUD and menus). Then the seekers are let go and have 4 minutes by default (both are settings, see below).
@@ -69,34 +115,6 @@ There is a small practice house built in, plus the maps from [hide-n-seek-maps](
 | **Tab** (hold) | Scoreboard |
 | **H** | Help: the goal, rules and your key bindings |
 | **Esc** | Menu: settings (every key can be rebound), help, leave |
-
-## Getting started
-
-You need [Godot 4.7](https://godotengine.org/download). The game is built from many GameSpice addons, each in its own repository. The easiest way to get everything is [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons in:
-
-```bash
-git clone https://github.com/gamespice-platform/bootstrap.git
-cd gs-bootstrap
-./bootstrap.sh
-cd projects/game-hide-n-seek
-./game.sh
-```
-
-On Windows, run `bootstrap.ps1` and open the project in Godot.
-
-The maps come from the hide-n-seek-maps checkout, which bootstrap links into `maps/`. On a deployed server the game ships only its practice map, and the server owner picks the maps pack (`gamemann/hide-n-seek-maps`, or their own) in gs-server-deploy's `cfg/content.yml`.
-
-| Command | What it does |
-| --- | --- |
-| `./game.sh` | Play offline against bots (they hide when you seek, and seek when you hide) |
-| `./game.sh online` | Start a local server and the browser client, and print the link |
-| `./game.sh online down` | Stop them |
-| `./game.sh server` | Start a local dedicated server only |
-| `./game.sh test` | Check every script and run every test suite |
-| `./game.sh shot` | Save a screenshot to `screenshots/` (`tools/shot.sh` lists the views) |
-| `./game.sh help` | All options |
-
-`online` and `server` use [gs-server-deploy](https://github.com/gamespice-platform/server-deploy), which bootstrap clones next to this project. Run its `./setup.sh` once first.
 
 ## Running a server
 
@@ -187,13 +205,6 @@ A map is a JSON file: the building as boxes, the furniture as props, the doors, 
 
 [`CLAUDE.md`](CLAUDE.md) has the design decisions and the reasoning behind them.
 
-## Known gaps
-
-- Seekers carry nothing; special seeker items are planned.
-- Bots do not plan routes to cut somebody off, and never shut a door behind them.
-- There is no stamina: sprinting is a flat speed boost.
-- The round sounds (not the taunts) are made in code and are placeholders.
-
 ## Built on
 
 The addons in `addons/` come from the GameSpice platform: [gs-achievements](https://github.com/gamespice-platform/achievements), [gs-animation](https://github.com/gamespice-platform/animation), [gs-audio](https://github.com/gamespice-platform/audio), [gs-auth](https://github.com/gamespice-platform/auth), [gs-bot](https://github.com/gamespice-platform/bot), [gs-bot-record](https://github.com/gamespice-platform/bot-record), [gs-camera](https://github.com/gamespice-platform/camera), [gs-chat](https://github.com/gamespice-platform/chat), [gs-cloud](https://github.com/gamespice-platform/cloud), [gs-combat](https://github.com/gamespice-platform/combat), [gs-console](https://github.com/gamespice-platform/console), [gs-core](https://github.com/gamespice-platform/core), [gs-entity](https://github.com/gamespice-platform/entity), [gs-flashlight](https://github.com/gamespice-platform/flashlight), [gs-fx](https://github.com/gamespice-platform/fx), [gs-game](https://github.com/gamespice-platform/game), [gs-input](https://github.com/gamespice-platform/input), [gs-lighting](https://github.com/gamespice-platform/lighting), [gs-map](https://github.com/gamespice-platform/map), [gs-match](https://github.com/gamespice-platform/match), [gs-menu](https://github.com/gamespice-platform/menu), [gs-mobile](https://github.com/gamespice-platform/mobile), [gs-moderation](https://github.com/gamespice-platform/moderation), [gs-net](https://github.com/gamespice-platform/net), [gs-npc](https://github.com/gamespice-platform/npc), [gs-npc-ai](https://github.com/gamespice-platform/npc-ai), [gs-physics](https://github.com/gamespice-platform/physics), [gs-platform](https://github.com/gamespice-platform/platform), [gs-player](https://github.com/gamespice-platform/player), [gs-player-char](https://github.com/gamespice-platform/player-char), [gs-player-class](https://github.com/gamespice-platform/player-class), [gs-player-controller](https://github.com/gamespice-platform/player-controller), [gs-profile](https://github.com/gamespice-platform/profile), [gs-profiler](https://github.com/gamespice-platform/profiler), [gs-props](https://github.com/gamespice-platform/props), [gs-save](https://github.com/gamespice-platform/save), [gs-server](https://github.com/gamespice-platform/server), [gs-server-query](https://github.com/gamespice-platform/server-query), [gs-settings](https://github.com/gamespice-platform/settings), [gs-sim](https://github.com/gamespice-platform/sim), [gs-spawn](https://github.com/gamespice-platform/spawn), [gs-spectate](https://github.com/gamespice-platform/spectate), [gs-sql](https://github.com/gamespice-platform/sql), [gs-stats](https://github.com/gamespice-platform/stats), [gs-team](https://github.com/gamespice-platform/team), [gs-ui](https://github.com/gamespice-platform/ui), [gs-user](https://github.com/gamespice-platform/user), [gs-user-avatar](https://github.com/gamespice-platform/user-avatar), [gs-voice](https://github.com/gamespice-platform/voice), [gs-vote](https://github.com/gamespice-platform/vote), [gs-weapon](https://github.com/gamespice-platform/weapon), [gs-workbench](https://github.com/gamespice-platform/workbench). The SQLite records backend uses the [godot-sqlite](https://github.com/2shady4u/godot-sqlite) extension.
@@ -220,6 +231,19 @@ Each of these runs on the same GameSpice addons, so together they show what the 
 
 Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 
+## Status
+
+Hide n Seek is still a big work in progress and in active development. A lot of it works (see above), but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 22k lines of GDScript, built on roughly 52 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
+
+| Not ready yet |
+| --- |
+| Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
+| Seekers carry nothing yet; special seeker items are planned |
+| Bots do not plan routes to cut somebody off, and there is no stamina |
+| The round sounds are placeholders made in code |
+
+Report problems on the [issue tracker](https://github.com/zees-games/game-hide-n-seek/issues).
+
 ## Credits
 
 | Asset | Author / source | License | Where |
@@ -240,16 +264,3 @@ Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 ## License
 
 MIT. See [LICENSE](LICENSE). The Kenney art is CC0, which is public domain.
-
-## Status: work in progress
-
-Hide n Seek is still a big work in progress and in active development. A lot of features work, but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 22k lines of GDScript, built on roughly 52 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
-
-| Works today | Not ready yet |
-| --- | --- |
-| Hide and seek rounds with a hiding phase, seekers and hiders who become seekers when caught | Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
-| Offline play against bots and a local dedicated server (`./game.sh`, `./game.sh online`) | Seekers carry nothing yet; special seeker items are planned |
-| Maps from hide-n-seek-maps | Bots do not plan routes to cut somebody off, and there is no stamina |
-| A full headless test suite (`./game.sh test`) | The round sounds are placeholders made in code |
-
-Report problems on the [issue tracker](https://github.com/zees-games/game-hide-n-seek/issues).
