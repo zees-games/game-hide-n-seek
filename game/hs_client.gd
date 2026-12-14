@@ -1,4 +1,5 @@
 extends "hs_client_view.gd"
+const HsMapImport := preload("hs_map_import.gd")
 
 ## One local player, a camera and a HUD over a [HsGame] — offline, or against a server.
 ## One client for both: offline is the same world class with `authoritative` true and stand-ins on both sides; only [HsNetBridge] differs. Which runs depends on a `gs_client_link` in the registry (`--offline` forces it). First person for everybody; F5 hangs the camera behind, presentation only.
@@ -52,7 +53,7 @@ func _ready() -> void:
 	_build_chat()
 	_build_audio()
 	_build_settings()
-	map_drop = HsMapDrop.attach(self, game, _say_drop)
+	_build_map_import()
 
 	if _offline:
 		_start_offline()
@@ -569,7 +570,17 @@ func describe() -> Dictionary:
 	return out
 
 
-## One line about a dropped map, in the console (HsMapDrop).
+## Map import (gs-map's GSMapImport): a drop on the window or the executable, `--map-path=`, and an "Import a map" row in the
+## settings menu. No converted (BSP) maps: this game plays its own map documents (HsMapImport.wire).
+func _build_map_import() -> void:
+	map_import = GSMapImport.install(self, false)
+	HsMapImport.wire(game.catalogue, map_import, func() -> bool: return game.authoritative)
+	map_import.said.connect(_say_drop)
+	if settings != null:
+		var _row := GSMapImport.add_menu_row(settings.menu, map_import)
+
+
+## One line about a dropped map, in the console (GSMapImport).
 func _say_drop(line: String) -> void:
 	if chat != null:
 		chat.notice(line)

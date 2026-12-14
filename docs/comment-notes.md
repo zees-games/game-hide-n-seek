@@ -4,7 +4,7 @@ The longer reasoning that used to sit above code in the files below, kept here w
 
 ## `examples/headless_mapdrop.gd`
 
-- Maps handed to Hide & Seek outside the game (HsMapDrop through gs-map's GSMapDropIntake): checked, copied, listed. Through GSMapDropIntake API 26: a map document or a folder of them, dragged onto the window, dropped on the executable or named by `--map-path=`. Each is checked as the catalogue checks one, copied to user://maps and listed at once; anything else is refused out loud with what the game takes, and a client of a server refuses every drop.
+- Maps handed to Hide & Seek outside the game (HsMapImport.wire on gs-map's GSMapImport): checked, copied, listed. Through GSMapDropIntake API 26: a map document or a folder of them, dragged onto the window, dropped on the executable or named by `--map-path=`. Each is checked as the catalogue checks one, copied to user://maps and listed at once; anything else is refused out loud with what the game takes, and a client of a server refuses every drop.
 
 ## `examples/headless_native_sight.gd`
 
@@ -14,6 +14,6 @@ The longer reasoning that used to sit above code in the files below, kept here w
 
 - Bodies in sight, natively: gs-sim's GSSimBodySight. Each ask is one call over one table of the tick's bodies, every line of sight the same ray as `_clear_between`. The table is written once a tick before the bots are driven ([method _sight_bind]). `HS_SIGHT_VERIFY=1` asks the script beside every native answer and keeps the script's (`headless_native_sight`).
 
-## `game/hs_map_drop.gd`
+## `HsMapImport.wire` (game/hs_map_import.gd)
 
 - Maps handed to Hide & Seek outside the game (drag, drop or `--map-path=`), through gs-map's GSMapDropIntake. A map document (`.json` of kind `hideseek_map`) or a folder holding some, through GSMapDropIntake (API 30). Solo only: each document is checked as the catalogue checks one ([method HsMapDoc.parse_json]), copied to `user://maps/<id>.json` (read on every start) and joins the open catalogue at once, so M offers it as "<name> (local)". A map document may also sit in a .zip (read in place). Anything else (a converted BSP folder, a text file) is refused out loud with what the game takes. The document finding is gs-map's GSMapDocDrop.

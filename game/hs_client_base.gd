@@ -8,7 +8,6 @@ const HsSettings := preload("hs_settings.gd")
 const HsTouch := preload("hs_touch.gd")
 const HsServices := preload("hs_services.gd")
 const HsNetBridge := preload("net/hs_net_bridge.gd")
-const HsMapDrop := preload("hs_map_drop.gd")
 
 const HsConfig := preload("hs_config.gd")
 const HsMapConfig := preload("hs_map_config.gd")
@@ -43,8 +42,8 @@ var board: GSMenuScoreboard = null
 var chat: GSGameChatClient = null
 var audio: HsAudio = null
 var settings: HsSettings = null
-## Maps dropped on the window or the executable (HsMapDrop); null on gs-map older than API 26.
-var map_drop: Node = null
+## Maps dropped on the window or the executable, named by --map-path= or picked from the settings menu (gs-map's GSMapImport).
+var map_import: GSMapImport = null
 
 ## The player's console (the platform's).
 var console: GSConsoleController = null

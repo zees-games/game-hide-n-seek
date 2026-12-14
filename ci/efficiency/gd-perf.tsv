@@ -323,7 +323,6 @@ game/hs_hud.gd::_door_words::string_build	2
 game/hs_hud.gd::_door_words::untyped_var	1
 game/hs_hud.gd::_draw_hints::string_build	3
 game/hs_hud.gd::_draw_meter::string_build	1
-game/hs_hud.gd::_follow::dynamic_call	2
 game/hs_hud.gd::_key::dynamic_call	1
 game/hs_hud.gd::_key::string_build	1
 game/hs_hud.gd::_process::dynamic_call	1
@@ -366,15 +365,6 @@ game/hs_map_doc.gd::validate::alloc	12
 game/hs_map_doc.gd::validate::dynamic_call	3
 game/hs_map_doc.gd::validate::string_build	20
 game/hs_map_doc.gd::validate::untyped_array	5
-game/hs_map_drop.gd::_take::alloc	6
-game/hs_map_drop.gd::_take::dynamic_call	4
-game/hs_map_drop.gd::_take::string_build	5
-game/hs_map_drop.gd::_take::untyped_array	2
-game/hs_map_drop.gd::accept::untyped_array	1
-game/hs_map_drop.gd::lines::untyped_array	1
-game/hs_map_drop.gd::make::alloc	1
-game/hs_map_drop.gd::make::dynamic_call	6
-game/hs_map_drop.gd::make::string_build	1
 game/hs_materials.gd::<members>::untyped_array	2
 game/hs_materials.gd::_bricks::alloc	1
 game/hs_materials.gd::_brushed::alloc	1
