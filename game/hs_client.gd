@@ -101,6 +101,34 @@ func _start_offline() -> void:
 	GSLog.result(CHANNEL, "chat, offline", chat.attach(null))
 
 
+## Solo bots standing in the match (the workbench's bot rows).
+func _solo_bot_count() -> int:
+	var n := 0
+	for who: HsPlayer in game.players.values():
+		if who.is_bot:
+			n += 1
+	return n
+
+
+## Adds or removes stand-ins until [param wanted] are left (the workbench's bot rows).
+func _solo_set_bots(wanted: int) -> void:
+	var have: Array = []
+	for id: StringName in game.players:
+		if (game.players[id] as HsPlayer).is_bot:
+			have.append(id)
+	while have.size() > maxi(0, wanted):
+		game.remove_player(have.pop_back() as StringName)
+	var next := 0
+	while have.size() < wanted:
+		var id := StringName("u%d" % (HsNetBridge.FIRST_BOT_SESSION + next))
+		next += 1
+		if game.players.has(id):
+			continue
+		var bot := game.add_player(id, _bot_name(have.size()))
+		bot.is_bot = true
+		have.append(id)
+
+
 ## A solo stand-in's name: the server's list, through gs-bot's pick, so solo and a server
 ## name them alike.
 static func _bot_name(index: int) -> String:
