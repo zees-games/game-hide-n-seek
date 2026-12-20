@@ -385,6 +385,14 @@ func _player_of(session_id: int) -> HsPlayer:
 	return game.players.get(HsNetBridge.player_key(session_id))
 
 
+## No GSServer console offline: the bot rows and a restart run on the match itself.
+func _setup_solo_handlers(wb: GSGameWorkbench) -> void:
+	wb.solo_handlers = GSGameAdminActions.roster_bot_handlers(game, HsNetBridge.FIRST_BOT_SESSION, Callable(self, "_solo_bot_name"))
+	wb.restart_round_fn = func(_args: Variant) -> GSResult:
+		game.start()
+		return GSResult.success("round restarted")
+
+
 ## gs-team's block rules followed from the server, or, solo, the F9 tuning panel over this process's own config.
 func _add_noblock_and_workbench() -> void:
 	if link != null:
@@ -393,11 +401,7 @@ func _add_noblock_and_workbench() -> void:
 	var wb := GSGameWorkbench.new()
 	wb.name = "Workbench"
 	wb.listen_host_fn = func() -> bool: return true
-	# No GSServer console offline: the bot rows and a restart run on the match itself.
-	wb.solo_handlers = GSGameAdminActions.roster_bot_handlers(game, HsNetBridge.FIRST_BOT_SESSION, Callable(self, "_solo_bot_name"))
-	wb.restart_round_fn = func(_args: Variant) -> GSResult:
-		game.start()
-		return GSResult.success("round restarted")
+	_setup_solo_handlers(wb)
 	workbench = wb
 	if game.config_binder != null:
 		for set: GSProfileSet in game.config_binder.profile_sets():
