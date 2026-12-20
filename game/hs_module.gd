@@ -11,6 +11,7 @@ extends "hs_module_cmds.gd"
 ## points it at a directory of its own.
 static var punishments_file: String = ""
 
+const HsSpawnEdit := preload("hs_spawn_edit.gd")
 const HsBotsSight := preload("hs_bots_sight.gd")
 ## gs-game's runtime switches to the script path, and the API level whose `register_one` binds a game's own row.
 const NATIVE_CVARS := "res://addons/gs_game/runtime/gs_game_native_cvars.gd"
@@ -378,6 +379,7 @@ func _start_workbench(world: HsGame) -> void:
 	var ambient_set := GSGameWorkbench.cvar_set(console, HsAmbience.cvar_types(), AMBIENT_KIND)
 	if ambient_set != null:
 		workbench.add_set(ambient_set, "Ambience (hs_ambient*)")
+	HsSpawnEdit.wire(world, workbench, self, false)
 	add_child(workbench)
 	var started := workbench.start(world.ensure_runtime())
 	if not started.ok:

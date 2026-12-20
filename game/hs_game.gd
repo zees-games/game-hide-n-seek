@@ -163,6 +163,9 @@ func _build_props() -> void:
 func _build_map() -> void:
 	map = HsMap.new()
 	map.name = "Map"
+	if spawn_model == null:
+		spawn_model = HsSpawnEdit.make_model(self)
+	map.spawn_model = spawn_model
 	map.physics = physics
 	map.catalogue = props_catalogue
 	map.draw_world = draw_world

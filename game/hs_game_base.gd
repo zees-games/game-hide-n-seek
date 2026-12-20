@@ -6,6 +6,7 @@ const HsCatalogue := preload("hs_catalogue.gd")
 const HsConfig := preload("hs_config.gd")
 const HsMap := preload("hs_map.gd")
 const HsMapDoc := preload("hs_map_doc.gd")
+const HsSpawnEdit := preload("hs_spawn_edit.gd")
 const HsPaths := preload("hs_paths.gd")
 const HsPlayer := preload("hs_player.gd")
 const HsProgress := preload("hs_progress.gd")
@@ -100,6 +101,8 @@ signal achievement_earned(player_id: StringName, title: String, points: int)
 @export var draw_world: bool = false
 
 var map: HsMap = null
+## The F9 spawn-edit model (HsSpawnEdit); what HsMap.spawn asks first.
+var spawn_model: GSGameMapEditSpawns = null
 var catalogue: HsCatalogue = null
 var props_catalogue: HsProps = null
 var combat: GSCombatManager = null

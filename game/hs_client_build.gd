@@ -2,6 +2,7 @@ extends "hs_client_base.gd"
 
 ## The client's parts: dead bodies, the camera, the HUD, chat, audio, settings and the taunt keys.
 
+const HsSpawnEdit := preload("hs_spawn_edit.gd")
 const CHANNEL := "hs.client"
 
 ## Where the dead lie: gs-player-char's ragdolls under the game's (the server's) rules.
@@ -407,6 +408,7 @@ func _add_noblock_and_workbench() -> void:
 	if game.flashlight_binder != null:
 		for set: GSProfileSet in game.flashlight_binder.profile_sets():
 			wb.add_set(set, "Flashlight")
+	HsSpawnEdit.wire(game, wb, self, true)
 	add_child(wb)
 	var started := wb.start()
 	GSLog.result(CHANNEL, "the workbench", started)

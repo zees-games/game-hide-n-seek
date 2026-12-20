@@ -1,6 +1,7 @@
 extends GSMapBoxWorld
 
 const HsMapDoc := preload("hs_map_doc.gd")
+const HsSpawnEdit := preload("hs_spawn_edit.gd")
 const HsMaterials := preload("hs_materials.gd")
 const HsDoors := preload("hs_doors.gd")
 const HsPaths := preload("hs_paths.gd")
@@ -25,6 +26,9 @@ const SURFACES_ROOT := "res://assets/surfaces"
 ## Where a map's baked light is shipped (made by `tools/bake_lightmaps.sh`; gs-map's GSMapBoxBake), and the version of what this game bakes.
 const BAKE_PATH := "res://lightmaps/%s.res"
 const BAKE_VERSION := 1
+
+## The F9 spawn edits (HsSpawnEdit), or null.
+var spawn_model: GSGameMapEditSpawns = null
 
 ## The doors, which move: their own node, because everything else here never does.
 var doors: HsDoors = null
@@ -55,6 +59,15 @@ func _init() -> void:
 	GSGameShadowRules.set_game_defaults(PROP_SHADOW_MIN, SUN_SHADOW_SPLITS)
 	# The ambient is a near-neutral pale grey, not the map's own colour: a cool fill turned every room lavender.
 	ambient_mix = 0.0
+
+
+## Where seat [param seat] of [param side] starts: the map's own spawns, with a saved F9 edit over them.
+func spawn(side: String, seat: int) -> Array:
+	if spawn_model != null:
+		var edited := spawn_model.seat(HsSpawnEdit.team_of_side(side), seat, String(id()))
+		if not edited.is_empty():
+			return edited
+	return super.spawn(side, seat)
 
 
 func _box_material(mat: String, tint: Color) -> Material:
