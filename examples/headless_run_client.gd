@@ -146,7 +146,7 @@ func _client_theme(client: Node, hud: Node, strip: GSScoreStrip) -> void:
 	_check(strip.colour(&"plate") == themed.palette().hud_plate and hints.get_theme_color(&"font_color") == themed.palette().hud_text
 		and strip.colour(&"highlight") == (load("res://game/hs_hud.gd") as GDScript).get("MAP_COLOUR"),
 		"a theme picked in the menu reaches the clock and the HUD's lines at once, the accent kept")
-	_t = themed.settings.set_value(&"ui_theme", &"midnight")
+	_t = themed.settings.set_value(&"ui_theme", &"console")
 
 
 ## A slain stand-in falls as gs-player-char's ragdoll, copied by the client from the figure it draws.
