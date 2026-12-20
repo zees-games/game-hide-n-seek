@@ -62,7 +62,7 @@ func _init() -> void:
 
 
 ## Where seat [param seat] of [param side] starts: the map's own spawns, with a saved F9 edit over them.
-func spawn(side: String, seat: int) -> Array:
+func spawn(side: String, seat: int) -> Array[Variant]:
 	if spawn_model != null:
 		var edited := spawn_model.seat(HsSpawnEdit.team_of_side(side), seat, String(id()))
 		if not edited.is_empty():
