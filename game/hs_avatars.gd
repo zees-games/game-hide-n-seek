@@ -8,10 +8,27 @@ const SCHEMA_ID := &"hs_people"
 
 const SLOT_SKIN := &"skin"
 
-## The skins, in [code]HsFigure.ATLASES[/code] order. The letter is the kit's own.
+## All eighteen of the kit's people, so every site avatar is drawn as itself. The letter is the kit's own.
+## The first [constant STOCK_COUNT] are [code]HsFigure.ATLASES[/code], in order.
 const SKINS: Array[StringName] = [
 	&"skin_a", &"skin_b", &"skin_c", &"skin_e", &"skin_f", &"skin_k",
+	&"skin_d", &"skin_g", &"skin_h", &"skin_i", &"skin_j", &"skin_l",
+	&"skin_m", &"skin_n", &"skin_o", &"skin_p", &"skin_q", &"skin_r",
 ]
+
+const _TEXTURES := "res://assets/kenney/characters/Textures/"
+## The name [code]HsFigure.build[/code] takes for each of [constant SKINS]. Only its letter is read; nothing is loaded.
+const SKIN_ATLASES: Array[String] = [
+	_TEXTURES + "texture-a.png", _TEXTURES + "texture-b.png", _TEXTURES + "texture-c.png",
+	_TEXTURES + "texture-e.png", _TEXTURES + "texture-f.png", _TEXTURES + "texture-k.png",
+	_TEXTURES + "texture-d.png", _TEXTURES + "texture-g.png", _TEXTURES + "texture-h.png",
+	_TEXTURES + "texture-i.png", _TEXTURES + "texture-j.png", _TEXTURES + "texture-l.png",
+	_TEXTURES + "texture-m.png", _TEXTURES + "texture-n.png", _TEXTURES + "texture-o.png",
+	_TEXTURES + "texture-p.png", _TEXTURES + "texture-q.png", _TEXTURES + "texture-r.png",
+]
+
+## How many of [constant SKINS] a player with no avatar of their own is drawn from.
+const STOCK_COUNT := 6
 
 
 ## Built once per game; it is content, not state.
@@ -49,7 +66,7 @@ static func stock_avatar(player_id: StringName) -> GSAvatar:
 
 
 static func stock_index(player_id: StringName) -> int:
-	return int(hash(String(player_id)) & 0x7fffffff) % SKINS.size()
+	return int(hash(String(player_id)) & 0x7fffffff) % STOCK_COUNT
 
 
 ## Which of [constant SKINS] a document asks for, or -1 for none this game has.
@@ -61,8 +78,8 @@ static func skin_index(avatar: GSAvatar) -> int:
 	return SKINS.find(avatar.part_in(SLOT_SKIN))
 
 
-## A member's site avatar as one of this game's six people: their top's skin, when this game ships it. See `GSPlatformIdentity.avatar_translate_fn`.
-## Null for a skin this game does not draw or a document that is not the site's; the member is then their stock person.
+## A member's site avatar as one of the kit's people: their top's skin. See `GSPlatformIdentity.avatar_translate_fn`.
+## Null for a skin the kit lacks or a document that is not the site's; the member is then their stock person.
 static func from_site(foreign: GSAvatar) -> GSAvatar:
 	var top := _site_skin(foreign, &"top")
 	var skin := StringName("skin_%s" % top)

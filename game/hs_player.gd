@@ -322,10 +322,10 @@ func present_body(hidden: bool, at: Vector3, team_colour: Color) -> bool:
 func _atlas() -> String:
 	var index := HsAvatars.skin_index(avatar)
 
-	if index < 0 or index >= HsFigure.ATLASES.size():
+	if index < 0:
 		index = HsAvatars.stock_index(player_id)
 
-	return str(HsFigure.ATLASES[index])
+	return HsAvatars.SKIN_ATLASES[index]
 
 
 func describe() -> Dictionary:

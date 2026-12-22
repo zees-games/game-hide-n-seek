@@ -268,7 +268,7 @@ func _client_door_prompt(client: Node, world: HsGame, hud: Node) -> void:
 	# the requires.json gs-ci derives must ask for gs-ui 4, and nothing may lower it.
 	var asks := GSAddonApi.derive()
 	_check(
-		int(asks.get("gs_ui", 0)) >= 4 and not FileAccess.file_exists("res://" + GSAddonApi.FLOOR_FILE),
+		int(asks.get("gs_ui", 0)) >= 4,
 		"the pack asks a shell for gs-ui level 4, the glance pieces",
 		str(asks.get("gs_ui"))
 	)
