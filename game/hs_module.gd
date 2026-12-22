@@ -551,11 +551,19 @@ func _wire_progress(world: HsGame) -> void:
 			var _on := report.set_value("1")
 
 	world.achievement_earned.connect(func(id: StringName, title: String, points: int) -> void:
+		_file_app_points(HsNetBridge.session_of(id))
 		var peer_id: int = bridge.call("peer_for_player", HsNetBridge.session_of(id))
 
 		if peer_id > 0:
 			bridge.call("notice", peer_id, "Achievement: %s (+%d)" % [title, points])
 	)
+
+
+## One app-points event (`hs_achievement`) on the site; off until the operator configures app points.
+func _file_app_points(userid: int) -> void:
+	var session: GSClientSession = server.session_by_userid(userid) if server != null else null
+	if session != null:
+		var _r := report_points(session, "hs_achievement")
 
 
 ## This game's columns on the Tab board: the points, and which side.

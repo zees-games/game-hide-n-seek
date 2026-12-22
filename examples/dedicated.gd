@@ -5,7 +5,7 @@ extends "dedicated_client.gd"
 ## cvars and the stand-ins are a deployment's own. The only suite where [HsModule] loads.
 
 const SECTIONS := 15
-const CHECKS := 114
+const CHECKS := 115
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)

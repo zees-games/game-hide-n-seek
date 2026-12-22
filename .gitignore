@@ -11,6 +11,7 @@
 # dependency is the repository that has to ignore its link.
 /addons/gs_core
 /addons/gs_input
+/addons/gs_loadout
 /addons/gs_profile
 /addons/gs_profiler
 /addons/gs_spawn

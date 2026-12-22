@@ -102,7 +102,7 @@ func _test_loading_cover() -> void:
 
 	if seat == null or roster == null or seeker == null:
 		for what in ["held as loading", "the touch", "the sight meter", "the seeker draw", "an operator's catch",
-				"the cover report", "the touch after", "bots and strangers", "leaving"]:
+				"the cover report", "the touch after", "the app points", "bots and strangers", "leaving"]:
 			_check(false, "%s (no runner joined)" % what)
 		link.disconnect_from_server("done")
 		side.queue_free()
@@ -114,6 +114,7 @@ func _test_loading_cover() -> void:
 	var hider: HsPlayer = game.players[key]
 	_check(roster.is_loading(userid), "the server holds the seat as loading from its spawn", str(roster.describe()))
 
+	_check_app_points(userid, key)
 	_cover_blocks_the_catch(key, hider, seeker)
 	await _cover_lifts(link, roster, userid)
 	_cover_then_catches(key, hider, seeker)
@@ -354,3 +355,26 @@ func _test_ambient_cvars_reach_the_client() -> void:
 		await get_tree().physics_frame
 	side.queue_free()
 	_finished()
+
+
+## An achievement files one `hs_achievement` app-points event under the player's platform key.
+func _check_app_points(userid: int, player_id: StringName) -> void:
+	var module := _module()
+	var session: Variant = server.session_by_userid(userid)
+	var spy := GDScript.new()
+	spy.source_code = "extends Node\nvar calls: Array = []\nfunc report(key, event_key, count, _meta):\n\tcalls.append([key, event_key, count])\n\treturn null\n"
+	var _built := spy.reload()
+	var who := GDScript.new()
+	who.source_code = "extends RefCounted\nvar claims := {\"scoped_key\": \"scoped-test\"}\n"
+	var _named := who.reload()
+	var reporter: Node = spy.new()
+	var was_points: Variant = module.get("points")
+	var was_identity: Variant = session.identity
+	module.set("points", reporter)
+	session.identity = who.new()
+	game.achievement_earned.emit(player_id, "Test", 1)
+	_check(reporter.get("calls") == [["scoped-test", "hs_achievement", 1]], "an achievement files an app-points event",
+		str(reporter.get("calls")))
+	session.identity = was_identity
+	module.set("points", was_points)
+	reporter.free()
