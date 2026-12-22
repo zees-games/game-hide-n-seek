@@ -1,0 +1,46 @@
+{
+	"format": "gs-leaderboard-defs",
+	"version": 1,
+	"boards": [
+		{
+			"key": "hs.rounds_won",
+			"scope": {},
+			"name": "Most rounds won",
+			"description": "Rounds won in one visit.",
+			"kind": "SCORE",
+			"decimals": 0,
+			"unit": "rounds",
+			"visible": true
+		},
+		{
+			"key": "hs.caught",
+			"scope": {},
+			"name": "Sharpest seeker",
+			"description": "Hiders caught in one visit.",
+			"kind": "SCORE",
+			"decimals": 0,
+			"unit": "hiders",
+			"visible": true
+		},
+		{
+			"key": "hs.best_round_caught",
+			"scope": {},
+			"name": "Best hunt",
+			"description": "Most hiders caught in a single round.",
+			"kind": "SCORE",
+			"decimals": 0,
+			"unit": "hiders",
+			"visible": true
+		},
+		{
+			"key": "hs.survived",
+			"scope": {},
+			"name": "Never found",
+			"description": "Rounds survived without being found, in one visit.",
+			"kind": "SCORE",
+			"decimals": 0,
+			"unit": "rounds",
+			"visible": true
+		}
+	]
+}
