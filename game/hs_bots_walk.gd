@@ -33,7 +33,9 @@ func _walk_bind(players: Dictionary, packed: bool) -> void:  # perf-lint: allow 
 	if not _walk_tried:
 		_walk_tried = true
 		if GSSim.has(&"crowd_step"):
-			_walk_table = ClassDB.instantiate(GSSim.MODULES[&"crowd_step"])
+			# Read with get(): a GameSpice Sim without the row is a parse error when it is indexed.
+			var modules: Dictionary = GSSim.MODULES  # perf-lint: allow untyped_array (gs-sim's own table)
+			_walk_table = ClassDB.instantiate(modules.get(&"crowd_step", &""))
 			_walk_table.call(&"set_rules", ROUND_WITHIN, ROUND_HEIGHT, ROUND_WEIGHT)  # perf-lint: allow dynamic_call (once, when the table is made)
 	if _walk_table == null or (not packed and not _pack_people(players)):
 		return
