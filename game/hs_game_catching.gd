@@ -129,16 +129,15 @@ func _toucher(hider: HsPlayer, hunting: Array[HsPlayer]) -> HsPlayer:
 func _watcher(hider: HsPlayer, hunting: Array[HsPlayer]) -> HsPlayer:
 	var half := deg_to_rad(config.sight_fov * 0.5)
 	var crouched := hider.controller.state.crouch_fraction > 0.5
-	var points: Array[Vector3] = [
-		hider.controller.state.position + Vector3(0.0, 0.7 if crouched else 1.6, 0.0),
-		hider.controller.state.position + Vector3(0.0, 0.45 if crouched else 1.0, 0.0),
-	]
+	var head := hider.controller.state.position + Vector3(0.0, 0.7 if crouched else 1.6, 0.0)
+	var chest := hider.controller.state.position + Vector3(0.0, 0.45 if crouched else 1.0, 0.0)
 
 	for seeker in hunting:
 		var eye := seeker.eye_position()
 		var forward := seeker.aim_direction()
 
-		for point in points:
+		for index in 2:
+			var point := head if index == 0 else chest
 			var toward := point - eye
 
 			if toward.length() > config.sight_range or toward.length() < 0.01:
