@@ -427,6 +427,22 @@ func use_toy(index: int, by: StringName) -> bool:
 	return map.toys.use(index, player.eye_position(), player.aim_direction())
 
 
+## This tick's walkers against the toys, one row each, kept between ticks.
+var _push_feet := PackedVector3Array()
+var _push_velocities := PackedVector3Array()
+var _push_radii := PackedFloat64Array()
+var _push_heights := PackedFloat64Array()
+
+
+## The rows gathered this tick, in one native call; one by one with a gs-props that has no `push_all`.
+func _push_rows(box: GSPropBodyBox) -> void:
+	if box.has_method(&"push_all"): # perf-lint: allow dynamic_call one a tick; gs-props before API 15 has no push_all
+		var _pushed: int = box.call(&"push_all", _push_feet, _push_velocities, _push_radii, _push_heights) # perf-lint: allow dynamic_call one a tick
+		return
+	for i in _push_feet.size():
+		var _pushed := box.push_from(_push_feet[i], _push_velocities[i], _push_radii[i], _push_heights[i])
+
+
 ## Everybody against the toys this tick, after they moved: a walk into a ball pushes it, weight
 ## on a see-saw tips it, and then the box's own tick (the awake cap, the lost sent home). A
 ## person is not a rigid body, so this is how one touches a toy at all. Server side.
@@ -434,6 +450,10 @@ func _advance_toys(delta: float) -> void:
 	if map == null or map.toys == null or not authoritative:
 		return
 
+	_push_feet.clear()
+	_push_velocities.clear()
+	_push_radii.clear()
+	_push_heights.clear()
 	for id: StringName in players:
 		var player: HsPlayer = players[id]
 
@@ -441,11 +461,15 @@ func _advance_toys(delta: float) -> void:
 			continue
 
 		var state := player.controller.state
-		var _pushed := map.toys.push_from(state.position, state.velocity, HsPlayer.BODY_RADIUS, player.hull_height())
+		var _f := _push_feet.push_back(state.position)
+		var _v := _push_velocities.push_back(state.velocity)
+		var _r := _push_radii.push_back(HsPlayer.BODY_RADIUS)
+		var _h := _push_heights.push_back(player.hull_height())
 
 		if state.mode == GSFpsState.Mode.GROUND:
 			var _bore := map.toys.stand_on(state.position, PERSON_MASS)
 
+	_push_rows(map.toys)
 	map.toys.advance(delta)
 
 
