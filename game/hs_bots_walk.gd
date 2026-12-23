@@ -1,6 +1,60 @@
 extends "hs_bots_survey.gd"
 ## The doors, the corners and the walking helpers of [HsBots] (a middle layer, split off for size); never loaded on its own.
 
+## [method _step_round_people] asks gs-sim's GSSimCrowdStep over the tick's people ([method _walk_bind]) when the library has it;
+## off (cvar `hs_native_walk`), with no library, or once a body moved mid-tick, the script answers.
+static var native_walk: bool = true
+## Ask the script beside every native step, count and log every difference, and keep the script's.
+static var walk_verify := OS.get_environment("HS_WALK_VERIFY") == "1"
+static var walk_checked := 0
+static var walk_mismatches := 0
+
+const PERSON_ALIVE := 1
+const PERSON_WATCHING := 2
+## How near and within what height somebody is stepped round, and how much that weighs against the move.
+const ROUND_WITHIN := 1.1
+const ROUND_HEIGHT := 1.5
+const ROUND_WEIGHT := 2.0
+
+## The tick's people in the players' order: feet, flags (the bits above, and the sight's), and each player's slot.
+var _people_at := PackedVector3Array()
+var _people_flags := PackedInt32Array()
+var _people_index: Dictionary[HsPlayer, int] = {}
+var _walk_table: Object = null
+var _walk_tried := false
+var _walk_ready := false
+
+
+## Hands the tick's people to the native table before the bots are driven; [param packed] when the sight already wrote them this tick.
+func _walk_bind(players: Dictionary, packed: bool) -> void:  # perf-lint: allow untyped_array (the game keeps its players in an untyped Dictionary)
+	_walk_ready = false
+	if not native_walk:
+		return
+	if not _walk_tried:
+		_walk_tried = true
+		if GSSim.has(&"crowd_step"):
+			_walk_table = ClassDB.instantiate(GSSim.MODULES[&"crowd_step"])
+			_walk_table.call(&"set_rules", ROUND_WITHIN, ROUND_HEIGHT, ROUND_WEIGHT)  # perf-lint: allow dynamic_call (once, when the table is made)
+	if _walk_table == null or (not packed and not _pack_people(players)):
+		return
+	_walk_ready = bool(_walk_table.call(&"load", _people_at, _people_flags, PERSON_ALIVE | PERSON_WATCHING, PERSON_ALIVE))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
+
+
+func _pack_people(players: Dictionary) -> bool:  # perf-lint: allow untyped_array (the game keeps its players in an untyped Dictionary)
+	_people_at.resize(players.size())
+	_people_flags.resize(players.size())
+	_people_index.clear()
+	var i := 0
+	for id: StringName in players:
+		var p: HsPlayer = players[id]
+		if p.controller == null:
+			return false
+		_people_at[i] = p.controller.state.position
+		_people_flags[i] = (PERSON_ALIVE if p.is_alive() else 0) | (PERSON_WATCHING if p.watching else 0)
+		_people_index[p] = i
+		i += 1
+	return true
+
 
 ## `[door, points]`: two points round the free edge of the open door panel between [param at] and [param corner] (one this side, one past it),
 ## or `[-1, empty]` when no panel is in the way (the next stretch of the walk crosses it) or no floor round its edge.
@@ -159,6 +213,25 @@ static func _walk(command: GSFpsCommand, world_dir: Vector3) -> void:
 func _step_round_people(player: HsPlayer, command: GSFpsCommand, players: Dictionary) -> void:
 	if command.move.length() < 0.1:
 		return
+	var slot := int(_people_index.get(player, -1)) if _walk_ready and native_walk else -1
+	if slot < 0:
+		_step_round_people_script(player, command, players)
+		return
+	var stepped: Vector2 = _walk_table.call(&"step", slot, command.move, command.yaw)  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a bot)
+	if walk_verify:
+		walk_checked += 1
+		_step_round_people_script(player, command, players)
+		if command.move != stepped:
+			walk_mismatches += 1
+			push_error("HsBots._step_round_people: native %s, script %s (%s)" % [stepped, command.move, player.player_id])  # perf-lint: allow string_build (walk_verify only)
+		return
+	command.move = stepped
+
+
+## [method _step_round_people] in script.
+func _step_round_people_script(player: HsPlayer, command: GSFpsCommand, players: Dictionary) -> void:  # perf-lint: allow untyped_array (the game keeps its players in an untyped Dictionary)
+	if command.move.length() < 0.1:
+		return
 	var at := player.controller.state.position
 	var yaw := deg_to_rad(command.yaw)
 	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
@@ -171,8 +244,8 @@ func _step_round_people(player: HsPlayer, command: GSFpsCommand, players: Dictio
 		var off := at - other.controller.state.position
 		off.y = 0.0
 		var d := off.length()
-		if d < 1.1 and d > 0.001 and absf(at.y - other.controller.state.position.y) < 1.5:
-			push += off / d * (1.1 - d)
+		if d < ROUND_WITHIN and d > 0.001 and absf(at.y - other.controller.state.position.y) < ROUND_HEIGHT:
+			push += off / d * (ROUND_WITHIN - d)
 	if push == Vector3.ZERO:
 		return
 	var world := forward * command.move.y + right * command.move.x
@@ -183,7 +256,7 @@ func _step_round_people(player: HsPlayer, command: GSFpsCommand, players: Dictio
 	var against := push.dot(heading)
 	if against < 0.0:
 		push -= heading * against
-	world += push * 2.0
+	world += push * ROUND_WEIGHT
 	command.move = Vector2(world.dot(right), world.dot(forward)).limit_length(1.0)
 
 

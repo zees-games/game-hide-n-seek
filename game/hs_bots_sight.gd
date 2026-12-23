@@ -14,6 +14,10 @@ static var native_sight: bool = true
 static var NATIVE_SWITCHES: Array[Array] = [
 	["hs_native_sight", HsPaths.rebase("res://game/hs_bots_sight.gd"), "native_sight",
 		"1: the stand-ins' bodies in sight (sees, nearest seeker, visible prey) are asked of gs-sim over one table a tick when its library is installed (the same answers to the bit); 0: in script. Without the library it is script either way"],
+	["hs_native_walk", HsPaths.rebase("res://game/hs_bots_walk.gd"), "native_walk",
+		"1: the stand-ins' step round people beside them is asked of gs-sim over one table a tick when its library is installed (the same move to the bit); 0: in script. Without the library it is script either way"],
+	["hs_native_doors", HsPaths.rebase("res://game/hs_doors.gd"), "native_reach",
+		"1: which door somebody would use is asked of gs-sim over the posed panels when its library is installed (the same door to the bit); 0: in script. Turning it on again takes effect at the next map. Without the library it is script either way"],
 ]
 ## Ask the script beside every native answer, count and log every difference, and keep the script's.
 static var sight_verify := OS.get_environment("HS_SIGHT_VERIFY") == "1"
@@ -21,8 +25,8 @@ static var sight_verify := OS.get_environment("HS_SIGHT_VERIFY") == "1"
 static var sight_checked := 0
 static var sight_mismatches := 0
 
-const SIGHT_ALIVE := 1
-const SIGHT_WATCHING := 2
+const SIGHT_ALIVE := PERSON_ALIVE
+const SIGHT_WATCHING := PERSON_WATCHING
 const SIGHT_CAUGHT := 4
 const SIGHT_MARKED := 8
 ## The chest the script looks for: `position + Vector3(0, 0.6, 0)` in [method _sees].
@@ -32,7 +36,14 @@ var _sight_table: Object = null
 var _sight_ray: Object = null
 var _sight_tried := false
 var _sight_ready := false
-var _sight_index: Dictionary = {}
+## The library takes the bodies' looks (yaw, pitch) and works out their aims.
+var _sight_looking := false
+var _sight_eyes := PackedVector3Array()
+var _sight_forwards := PackedVector3Array()
+var _sight_looks := PackedFloat64Array()
+var _sight_velocities := PackedVector3Array()
+var _sight_crouch := PackedFloat64Array()
+var _sight_sides := PackedInt32Array()
 var _sight_bodies: Array[HsPlayer] = []
 
 
@@ -47,6 +58,7 @@ func _sight_native() -> Object:
 	_sight_table = ClassDB.instantiate(GSSim.MODULES[&"body_sight"])
 	_sight_table.call(&"set_sight", _sight_ray)
 	_sight_table.call(&"set_rules", FELT_WITHIN, STILL_LOW_SIGHT, SIGHT_CHEST)
+	_sight_looking = _sight_table.has_method(&"set_bodies_looking")  # perf-lint: allow dynamic_call (once, when the table is made)
 	return _sight_table
 
 
@@ -63,21 +75,15 @@ func _sight_bind(players: Dictionary) -> void:
 		mask = layout.layer_mask(&"world") | layout.layer_mask(&"prop") | layout.layer_mask(&"toy")
 	_sight_ray.call(&"bind", world.direct_space_state if world != null else null, mask, [] as Array[RID], null, null, 0, Vector3.ZERO, 0.0, 0.0)
 	var n := players.size()
-	var at := PackedVector3Array()
-	var eyes := PackedVector3Array()
-	var forwards := PackedVector3Array()
-	var velocities := PackedVector3Array()
-	var crouch := PackedFloat64Array()
-	var flags := PackedInt32Array()
-	var sides := PackedInt32Array()
-	at.resize(n)
-	eyes.resize(n)
-	forwards.resize(n)
-	velocities.resize(n)
-	crouch.resize(n)
-	flags.resize(n)
-	sides.resize(n)
-	_sight_index.clear()
+	_people_at.resize(n)
+	_people_flags.resize(n)
+	_people_index.clear()
+	_sight_eyes.resize(n)
+	_sight_forwards.resize(0 if _sight_looking else n)
+	_sight_looks.resize(n * 2 if _sight_looking else 0)
+	_sight_velocities.resize(n)
+	_sight_crouch.resize(n)
+	_sight_sides.resize(n)
 	_sight_bodies.resize(n)
 	var i := 0
 	for id: StringName in players:
@@ -85,27 +91,35 @@ func _sight_bind(players: Dictionary) -> void:
 		if p.controller == null:
 			return
 		var s := p.controller.state
-		at[i] = s.position
-		eyes[i] = p.eye_position()
-		forwards[i] = GSBotAim.direction(s.yaw, s.pitch)
-		velocities[i] = s.velocity
-		crouch[i] = s.crouch_fraction
-		flags[i] = (SIGHT_ALIVE if p.is_alive() else 0) | (SIGHT_WATCHING if p.watching else 0) \
+		_people_at[i] = s.position
+		_sight_eyes[i] = p.eye_position()
+		if _sight_looking:
+			_sight_looks[i * 2] = s.yaw
+			_sight_looks[i * 2 + 1] = s.pitch
+		else:
+			_sight_forwards[i] = GSBotAim.direction(s.yaw, s.pitch)
+		_sight_velocities[i] = s.velocity
+		_sight_crouch[i] = s.crouch_fraction
+		_people_flags[i] = (SIGHT_ALIVE if p.is_alive() else 0) | (SIGHT_WATCHING if p.watching else 0) \
 			| (SIGHT_CAUGHT if p.caught else 0) | (SIGHT_MARKED if p.marked else 0)
-		sides[i] = int(game.call("team_of", id))
-		_sight_index[p] = i
+		_sight_sides[i] = int(game.call("team_of", id))
+		_people_index[p] = i
 		_sight_bodies[i] = p
 		i += 1
-	_sight_ready = bool(_sight_table.call(&"set_bodies", at, eyes, forwards, velocities, crouch, flags, sides))
+	if _sight_looking:
+		_sight_ready = bool(_sight_table.call(&"set_bodies_looking", _people_at, _sight_eyes, _sight_looks, _sight_velocities, _sight_crouch, _people_flags, _sight_sides))
+	else:
+		_sight_ready = bool(_sight_table.call(&"set_bodies", _people_at, _sight_eyes, _sight_forwards, _sight_velocities, _sight_crouch, _people_flags, _sight_sides))  # perf-lint: allow dynamic_call (a library before set_bodies_looking)
 
 
-## A body moved mid-tick: the script answers until the next [method _sight_bind].
+## A body moved mid-tick: the script answers until the next [method _sight_bind] and [method _walk_bind].
 func _sight_stale() -> void:
 	_sight_ready = false
+	_walk_ready = false
 
 
 func _sight_slot(player: HsPlayer) -> int:
-	return int(_sight_index.get(player, -1)) if _sight_ready else -1
+	return int(_people_index.get(player, -1)) if _sight_ready else -1
 
 
 ## [method _sees], natively when the table has both.

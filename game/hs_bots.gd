@@ -29,6 +29,7 @@ func drive() -> void:
 
 	_hear_steps(players)
 	_sight_bind(players)
+	_walk_bind(players, _sight_ready)
 
 	for id: StringName in players:
 		var player: HsPlayer = players[id]

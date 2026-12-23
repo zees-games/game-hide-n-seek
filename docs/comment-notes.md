@@ -14,6 +14,15 @@ The longer reasoning that used to sit above code in the files below, kept here w
 
 - Bodies in sight, natively: gs-sim's GSSimBodySight. Each ask is one call over one table of the tick's bodies, every line of sight the same ray as `_clear_between`. The table is written once a tick before the bots are driven ([method _sight_bind]). `HS_SIGHT_VERIFY=1` asks the script beside every native answer and keeps the script's (`headless_native_sight`).
 
+## `examples/headless_native_walk.gd`
+
+- The stand-ins' step round each other and the door somebody would use, in gs-sim, answer exactly as the script does. Doors: seeded poses, eyes, aims and reaches against `door_for_script`. Both: whole live rounds under `walk_verify` and `reach_verify`, the script beside every ask the bots make, once with the people packed by the sight and once by the walk itself. Then off keeps the script, and a subclass's own `_step_round_people` is the one that runs.
+
+## `game/hs_bots_walk.gd` and `game/hs_doors.gd`, natively
+
+- `_step_round_people` is gs-sim's GSSimCrowdStep: `_walk_bind` loads everybody's feet and flags once a tick, straight after `_sight_bind`, whose arrays it shares, and each bot's step is one call. `_sight_stale` sends both back to the script for the rest of the tick. `is_alive` is asked in script while packing, so an override of it counts. `HS_WALK_VERIFY=1` asks the script beside every step and keeps the script's.
+- `door_for` is gs-sim's GSSimDoorReach: `pose_at` writes a panel after posing its body, from the body's own transform. `HS_DOORS_VERIFY=1` is the same check for it.
+
 ## `HsMapImport.wire` (game/hs_map_import.gd)
 
 - Maps handed to Hide & Seek outside the game (drag, drop or `--map-path=`), through gs-map's GSMapDropIntake. A map document (`.json` of kind `hideseek_map`) or a folder holding some, through GSMapDropIntake (API 30). Solo only: each document is checked as the catalogue checks one ([method HsMapDoc.parse_json]), copied to `user://maps/<id>.json` (read on every start) and joins the open catalogue at once, so M offers it as "<name> (local)". A map document may also sit in a .zip (read in place). Anything else (a converted BSP folder, a text file) is refused out loud with what the game takes. The document finding is gs-map's GSMapDocDrop.

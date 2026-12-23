@@ -27,6 +27,16 @@ var tick_rate: int = 64
 ## A swinging door opens away from whoever opens it unless the map says `away: false`, or nobody on that side could open it.
 var doors: Array[Dictionary] = []
 
+## [method door_for] asks gs-sim's GSSimDoorReach (the panels written as each door is posed) when the library has it, to the
+## script's bit (`headless_native_walk`); off (cvar `hs_native_doors`) or with no library, the script answers.
+static var native_reach: bool = true
+## Asks the script beside every native [method door_for], counts and logs every difference, and keeps the script's.
+static var reach_verify := OS.get_environment("HS_DOORS_VERIFY") == "1"
+static var reach_checked := 0
+static var reach_mismatches := 0
+
+var _reach: Object = null
+
 
 func build(doc: Dictionary) -> void:
 	clear()
@@ -53,6 +63,7 @@ func build(doc: Dictionary) -> void:
 			"ticks": maxi(1, roundi(float(raw["seconds"]) * float(tick_rate))),
 		})
 
+	_reach_reset()
 	pose_at(0)
 
 
@@ -62,6 +73,7 @@ func clear() -> void:
 		child.queue_free()
 
 	doors.clear()
+	_reach = null
 
 
 func count() -> int:
@@ -226,6 +238,23 @@ func pose_at(tick: int) -> void:
 
 		door["posed"] = f
 		_place(door["body"], panel_transform(index, f))
+		_reach_pose(index)
+
+
+## A native panel table for these doors, or none (no library, [member native_reach] off, no doors); [method pose_at] fills it.
+func _reach_reset() -> void:
+	_reach = null
+	if native_reach and not doors.is_empty() and GSSim.has(&"doors"):
+		_reach = ClassDB.instantiate(GSSim.MODULES[&"doors"])
+		_reach.call(&"resize", doors.size())  # perf-lint: allow dynamic_call (once a map)
+
+
+## Door [param index]'s panel, where its body was just posed, into the native table.
+func _reach_pose(index: int) -> void:
+	if _reach == null:
+		return
+	var frame := (doors[index]["body"] as Node3D).transform
+	_reach.call(&"set_door", index, frame, frame.affine_inverse(), HsMapDoc.v3((doors[index]["spec"] as Dictionary)["size"]))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a door that moved)
 
 
 static func _place(body: Node3D, at: Transform3D) -> void:
@@ -242,6 +271,21 @@ static func _place(body: Node3D, at: Transform3D) -> void:
 ## Which door somebody at [param eyes] looking along [param aim] would use: the nearest whose panel, where it was last posed, is within reach and in front of them. -1 for none.
 ## Where it was posed, not where the tick says: a client poses doors for its own input tick, and the HUD asking with another would prompt for a door somewhere it is not.
 func door_for(eyes: Vector3, aim: Vector3, reach: float = REACH) -> int:
+	if _reach == null or not native_reach:
+		return door_for_script(eyes, aim, reach)
+	var index := int(_reach.call(&"door_for", eyes, aim, reach))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call an ask)
+	if reach_verify:
+		reach_checked += 1
+		var want := door_for_script(eyes, aim, reach)
+		if want != index:
+			reach_mismatches += 1
+			push_error("HsDoors.door_for: native %d, script %d (eyes %s, aim %s, reach %s)" % [index, want, eyes, aim, reach])  # perf-lint: allow string_build (reach_verify only)
+			return want
+	return index
+
+
+## [method door_for] in script.
+func door_for_script(eyes: Vector3, aim: Vector3, reach: float = REACH) -> int:
 	var best := -1
 	var closest := reach
 

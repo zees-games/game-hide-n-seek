@@ -12,6 +12,7 @@
 | `examples/headless_net` | over a loopback: the blindfold on the wire (a seeker's copy of a hider does not move during the hide), the sight meter owner-only, the caught hold predicted, doors posed before prediction, the toys (not sent to a seeker during the hide, followed during the seek, a switch's lamp; a client without the map still registers them and reads every snapshot, armed, and pairs them when the map comes); the hull view (opt-in solid bodies, the view read off the command, the ring and the interpolator answering); the remote workbench (an admin edits and it replicates; guest, non-admin, revoked admin and cvar-off are refused) |
 | `examples/dedicated` | a real server: stand-in seekers catch everybody inside a round |
 | `examples/headless_workshop` | a fixture pack in gs-core's shared `GSContentIndex`: its `hideseek` map is offered by the catalogue, the M menu and gs-vote's ballot (labelled "Name [Pack]") in solo and chosen and built; a `surf` entry is in none of them; set the index online and the solo map is in none and cannot be chosen |
+| `examples/headless_native_walk` | the stand-ins' step round each other and the door somebody would use, native against the script: seeded and in live rounds, off, and overridden |
 
 ## Rules
 

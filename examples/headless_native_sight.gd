@@ -100,7 +100,7 @@ func _run() -> void:
 ## Five checks: the row names a bool static, gs-game binds it, it starts on, and 0 and 1 flip the static the sight reads.
 func _check_cvar() -> void:
 	var rows: Array[Array] = HsBots.NATIVE_SWITCHES
-	_check(rows.size() == 1 and str(rows[0][0]) == "hs_native_sight", "the game declares one switch, hs_native_sight")
+	_check(not rows.is_empty() and str(rows[0][0]) == "hs_native_sight", "the game declares hs_native_sight first")
 	var row: Array = rows[0]
 	var owner := load(str(row[1])) as Script
 	_check(owner != null and owner.get(StringName(str(row[2]))) is bool, "its row names a bool static that is there", str(row[1]))

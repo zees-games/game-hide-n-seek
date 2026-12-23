@@ -51,7 +51,6 @@ game/hs_bots_hide.gd::_watch_for_seekers::string_build	1
 game/hs_bots_hide.gd::_watch_for_seekers::untyped_array	2
 game/hs_bots_move.gd::_before::untyped_array	1
 game/hs_bots_move.gd::_cache_shut_panels::dynamic_call	2
-game/hs_bots_move.gd::_clear_of_spawns::untyped_array	1
 game/hs_bots_move.gd::_detour_step::alloc	5
 game/hs_bots_move.gd::_detour_step::dynamic_call	4
 game/hs_bots_move.gd::_detour_step::untyped_array	1
@@ -76,8 +75,8 @@ game/hs_bots_move.gd::_open_from_clear::alloc	2
 game/hs_bots_move.gd::_open_from_clear::dynamic_call	13
 game/hs_bots_move.gd::_open_from_clear::untyped_array	2
 game/hs_bots_move.gd::_pick_spot::alloc	2
-game/hs_bots_move.gd::_pick_spot::dynamic_call	5
-game/hs_bots_move.gd::_pick_spot::untyped_array	4
+game/hs_bots_move.gd::_pick_spot::dynamic_call	4
+game/hs_bots_move.gd::_pick_spot::untyped_array	3
 game/hs_bots_move.gd::_plan_open_from_clear::alloc	1
 game/hs_bots_move.gd::_plan_open_from_clear::dynamic_call	10
 game/hs_bots_move.gd::_plan_open_from_clear::string_build	1
@@ -94,7 +93,6 @@ game/hs_bots_move.gd::_unstick::alloc	3
 game/hs_bots_move.gd::_unstick::untyped_array	2
 game/hs_bots_move.gd::_walk_to::alloc	2
 game/hs_bots_move.gd::_walk_to::untyped_array	1
-game/hs_bots_sight.gd::<members>::untyped_array	1
 game/hs_bots_sight.gd::_sight_bind::alloc	1
 game/hs_bots_sight.gd::_sight_bind::dynamic_call	5
 game/hs_bots_sight.gd::_sight_bind::singleton_lookup	1
@@ -174,8 +172,6 @@ game/hs_catalogue.gd::_content_doc::untyped_array	2
 game/hs_catalogue.gd::_read_directory::alloc	2
 game/hs_catalogue.gd::_read_directory::string_build	1
 game/hs_catalogue.gd::add_directory::alloc	1
-game/hs_catalogue.gd::add_dropped::alloc	3
-game/hs_catalogue.gd::add_dropped::string_build	3
 game/hs_catalogue.gd::add_dropped::untyped_array	1
 game/hs_catalogue.gd::content_ref::string_build	1
 game/hs_catalogue.gd::describe_lines::untyped_array	1
@@ -202,7 +198,6 @@ game/hs_client.gd::_draw_world_then_release::string_build	1
 game/hs_client.gd::_present_effects::dynamic_call	1
 game/hs_client.gd::_process::alloc	1
 game/hs_client.gd::_process::singleton_lookup	1
-game/hs_client.gd::_say_drop::string_build	1
 game/hs_client.gd::_start_offline::alloc	1
 game/hs_client.gd::_start_offline::string_build	2
 game/hs_client.gd::_start_remote_workbench::string_build	1
@@ -423,7 +418,6 @@ game/hs_module_cmds.gd::_wire_vote_hooks::untyped_array	2
 game/hs_module_cmds.gd::_wire_vote_menu_and_events::alloc	1
 game/hs_module_cmds.gd::_wire_vote_menu_and_events::dynamic_call	3
 game/hs_module_cmds.gd::_wire_vote_menu_and_events::string_build	1
-game/hs_player.gd::_atlas::string_build	1
 game/hs_player.gd::describe::untyped_array	1
 game/hs_player.gd::present_body::alloc	1
 game/hs_progress.gd::<members>::untyped_array	2
