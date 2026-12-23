@@ -13,6 +13,7 @@ config_version=5
 config/name="Hide and Seek"
 config/description="Hide and seek. One or two seekers count blindfolded while everybody else hides; then every hider they catch, by a touch, joins them. Hiders win if anybody is still hidden when the clock runs out."
 run/main_scene="res://game/hs.tscn"
+run/main_scene.template="res://addons/gs_menu/launch/gs_native_start.tscn"
 config/features=PackedStringArray("4.7")
 config/icon="res://branding/icon.png"
 config/windows_native_icon="res://branding/icon.ico"
