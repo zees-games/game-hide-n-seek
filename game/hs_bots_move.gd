@@ -583,11 +583,18 @@ func _give_up_goal(player: HsPlayer, state: Dictionary) -> void:
 
 
 
-## Whether [param spot] is at least [constant SPAWN_CLEAR] (flat) from each of the first few seeker spawns.
-func _clear_of_spawns(map: Node3D, spot: Vector3) -> bool:
+## The first few seeker spawns.
+func _seeker_starts(map: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
 	for i in range(4):
-		var spawn: Array = map.call("spawn", "seekers", i)
-		if Vector2(spawn[0].x - spot.x, spawn[0].z - spot.z).length() < SPAWN_CLEAR:
+		out.append((map.call("spawn", "seekers", i) as Array)[0])
+	return out
+
+
+## Whether [param spot] is at least [constant SPAWN_CLEAR] (flat) from each of the first few seeker spawns.
+static func _clear_of_spawns(starts: PackedVector3Array, spot: Vector3) -> bool:
+	for start in starts:
+		if Vector2(start.x - spot.x, start.z - spot.z).length() < SPAWN_CLEAR:
 			return false
 	return true
 
@@ -603,12 +610,10 @@ func _pick_spot(player: HsPlayer, state: Dictionary, avoid: PackedVector3Array, 
 			taken.append(other["at"])
 	taken.append_array(avoid)
 
-	var threats := PackedVector3Array()
+	# Read once: `HsMap.spawn` asks the spawn editor's saved profile on disk each time, and asked for every spot it cost most of the tick.
 	var map: Node3D = game.get("map")
-	var seats: int = 2
-	for i in range(seats):
-		var spawn: Array = map.call("spawn", "seekers", i)
-		threats.append(spawn[0])
+	var starts := _seeker_starts(map)
+	var threats := starts.slice(0, 2)
 
 	var phase: int = game.get("phase")
 	var left: float = float(game.call("seconds_left")) if phase == 1 else 30.0
@@ -618,7 +623,7 @@ func _pick_spot(player: HsPlayer, state: Dictionary, avoid: PackedVector3Array, 
 		pool = spots.filter(func(s: Dictionary) -> bool: return (s["at"] as Vector3).distance_to(at) < within)
 	pool.assign(_without_avoided(state, pool, now()))
 	# A spot beside the seekers' spawn is a catch in the first seconds, however well it hides.
-	var away: Array = pool.filter(func(s: Dictionary) -> bool: return _clear_of_spawns(map, s["at"] as Vector3))
+	var away: Array = pool.filter(func(s: Dictionary) -> bool: return _clear_of_spawns(starts, s["at"] as Vector3))
 	if away.size() >= 3:
 		pool.assign(away)
 
