@@ -142,7 +142,8 @@ func _store_items() -> void:
 	wearer.scene_fn = func(_row: Dictionary) -> GSResult: return GSResult.success(Node3D.new())
 	actions._wearers[0] = wearer
 	actions.worn[0] = PackedStringArray(["w1"])
-	actions.wearable_row_fn = func(_id: String) -> Dictionary: return {"id": "w1", "slot": "hat"}
+	var hat := _kept_hat()
+	actions.wearable_row_fn = func(_id: String) -> Dictionary: return hat
 	var hung := actions.wear(0)
 	_check(hung and _hat_on(person), "a bought hat hangs on the drawn person")
 	who.present_body(false, Vector3.ZERO, Color.ORANGE)
@@ -161,6 +162,17 @@ func _store_items() -> void:
 	actions.queue_free()
 	game.queue_free()
 	_finished += 1
+
+
+## A hat whose file is already kept: GameSpice Game hangs only those.
+func _kept_hat() -> Dictionary:
+	var bytes := "hat".to_utf8_buffer()
+	var path := GSAvatarContentCache.new().path_for("wearable/999999999/1")
+	var _made := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	var _stored := file.store_buffer(bytes)
+	file.close()
+	return {"id": "w1", "slot": "hat", "contentId": "wearable/999999999/1", "size": bytes.size(), "sha256": GSHash.sha256_bytes(bytes)}
 
 
 func _hat_on(person: GSHumanoidFigure) -> bool:

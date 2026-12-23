@@ -591,4 +591,4 @@ func _say_drop(line: String) -> void:
 	if chat != null:
 		chat.notice(line)
 	else:
-		print(line)
+		GSLog.info(CHANNEL, line)
