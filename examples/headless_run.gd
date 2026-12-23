@@ -6,7 +6,7 @@ extends "headless_run_client.gd"
 
 const SECTIONS := 28
 
-const CHECKS := 170
+const CHECKS := 171
 
 
 func _ready() -> void:

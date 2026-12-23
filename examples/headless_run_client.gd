@@ -39,17 +39,7 @@ func _test_the_client() -> void:
 	_check(menu != null and (menu as GSMenu).picker.is_open(), "the taunt picker opens")
 	if menu != null:
 		(menu as GSMenu).picker.close()
-	var snapshot: Dictionary = client.call("board_snapshot")
-	_check((snapshot["players"] as Array).size() >= 2, "the board lists the room")
-	var tab := InputEventKey.new()
-	tab.physical_keycode = KEY_TAB
-	tab.pressed = true
-	(menu as GSMenu).handle_event(tab)
-	var board: GSMenuScoreboard = client.get("board")
-	_check(board != null and board.is_open() and board.rows().any(func(r: Dictionary) -> bool: return bool(r.get("you", false))),
-		"Tab holds the scoreboard up, with this player picked out")
-	tab.pressed = false
-	(menu as GSMenu).handle_event(tab)
+	await _check_board(client, menu as GSMenu)
 
 	var world: HsGame = client.get("game")
 	world.wish_side(&"local", HsGame.SEEKERS)
@@ -405,3 +395,22 @@ func _test_fall_damage() -> void:
 	_check(hurt["short"] == 0.0, "a short drop does not", "lost %.1f" % hurt["short"])
 	_check(hurt["off"] == 0.0, "cvar off: a 14 m drop does not hurt", "lost %.1f" % hurt["off"])
 	_finished()
+
+
+## The score key holds the board up, and the shared board answers clicks, scrolls and Escape.
+func _check_board(client: Node, menu: GSMenu) -> void:
+	var snapshot: Dictionary = client.call("board_snapshot")
+	_check((snapshot["players"] as Array).size() >= 2, "the board lists the room")
+	var tab := InputEventKey.new()
+	tab.physical_keycode = KEY_TAB
+	tab.pressed = true
+	menu.handle_event(tab)
+	var board: GSMenuScoreboard = client.get("board")
+	_check(board != null and board.is_open() and board.rows().any(func(r: Dictionary) -> bool: return bool(r.get("you", false))),
+		"Tab holds the scoreboard up, with this player picked out")
+	tab.pressed = false
+	menu.handle_event(tab)
+
+	# The shared interactive board: right button, profile click on a player but not a bot, row menu.
+	var probe: Dictionary = await GSMenuScoreboardProbe.run(board, get_tree())
+	_check(bool(probe.get("ok", false)), "the board goes interactive, a click opens a player's profile and a right click gives a menu", str(probe))
