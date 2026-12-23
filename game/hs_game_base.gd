@@ -22,10 +22,6 @@ const CHANNEL := "hs.game"
 ## autoload: a server and a client in one process are two of these.
 const SERVICE := &"hs_game"
 
-## Where a host that runs this game with no server (the client shell's Solo play) publishes
-## the map packs it mounted for it. See [method solo_map_dirs].
-const SOLO_SERVICE := &"gs_solo"
-
 ## Snapshots a second. What a seeker reads continuously is somebody running across a room.
 const NET_SNAPSHOT_RATE := 30
 

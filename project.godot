@@ -49,4 +49,5 @@ renderer/rendering_method.mobile="gl_compatibility"
 
 [gamespice]
 
+maps/packs=PackedStringArray("gamemann/hide-n-seek-maps")
 perf_game_id="hide-n-seek"

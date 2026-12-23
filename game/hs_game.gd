@@ -55,10 +55,8 @@ func _ready() -> void:
 		HsMapDoc.apply_limits(config)
 		catalogue = HsCatalogue.new()
 		var _loaded := catalogue.load_from(config.map_directory)
-		# Solo in the client shell: the map packs it mounted for this game, which a server
-		# would have named. See [method solo_map_dirs].
-		for root in solo_map_dirs("maps"):
-			var _added := catalogue.add_directory(root)
+		# With no server: the map packs on disk, and each one downloaded later.
+		GSGameMapPacks.follow(catalogue.add_directory, "maps", _maps_arrived)
 		# Subscribed maps (solo) and delivered ones (online) that the content index holds, of the
 		# kind provides.json's `accepts` names. Own ids win; the index shows one session only.
 		catalogue.follow_content(GSContentIndex.shared(),
@@ -73,13 +71,11 @@ func _ready() -> void:
 	GSLog.info(CHANNEL, "world ready", config.describe())
 
 
-## The `<pack>/<subdir>` directories of the map packs a host running this game with no server has mounted for it (the client shell's Solo play, `client/solo.json`), read as the module reads its server's ([GSGameContent]). Empty elsewhere.
-## Looked up by name and duck-typed, because a delivered game may not name a host's class.
-static func solo_map_dirs(subdir: String) -> PackedStringArray:
-	var host: Object = GSRegistry.get_service(SOLO_SERVICE)
-	if host == null or not host.has_method(&"map_dirs"):
-		return PackedStringArray()
-	return host.call(&"map_dirs", subdir)
+## A map pack finished downloading: it joins the rotation, and is laid out if there was nothing to play.
+func _maps_arrived() -> void:
+	var _rotation := load_rotation()
+	if map_doc.is_empty():
+		_lay_out_map()
 
 
 func _exit_tree() -> void:
