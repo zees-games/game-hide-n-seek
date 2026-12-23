@@ -2,5 +2,8 @@
     "id": "game-hide-n-seek",
     "name": "Hide n Seek",
     "settings": "hideseek",
-    "bots": 6
+    "bots": 6,
+	"server_scene": "res://scenes/hs_server.tscn",
+	"module": "res://game/hs_module.gd",
+	"max_players": 24
 }
