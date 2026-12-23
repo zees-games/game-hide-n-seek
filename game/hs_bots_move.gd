@@ -2,6 +2,7 @@ extends "hs_bots_walk.gd"
 
 ## The stand-ins' senses, doors and walking: what both the hider and the seeker lean on.
 
+const HsMap := preload("hs_map.gd")
 const SPAWN_CLEAR := 14.0
 
 
@@ -584,10 +585,10 @@ func _give_up_goal(player: HsPlayer, state: Dictionary) -> void:
 
 
 ## The first few seeker spawns.
-func _seeker_starts(map: Node3D) -> PackedVector3Array:
+func _seeker_starts(map: HsMap) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for i in range(4):
-		out.append((map.call("spawn", "seekers", i) as Array)[0])
+		out.append(map.spawn("seekers", i)[0])
 	return out
 
 
