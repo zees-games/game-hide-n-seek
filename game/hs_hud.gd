@@ -54,6 +54,8 @@ var strip: GSScoreStrip = null
 var prompt: GSKeyPrompt = null
 var _hints: Label = null
 var _disc: Panel = null
+## The disc's plate as last drawn, made again only when its colour changes.
+var _disc_style: StyleBoxFlat = null
 var _disc_label: Label = null
 var _as: Label = null
 var _lock: Label = null
@@ -239,6 +241,15 @@ func _process(delta: float) -> void:
 	tick_shout(delta)
 
 
+static func _make_disc_style(colour: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = colour
+	style.set_corner_radius_all(40)
+	style.border_color = Color(1, 1, 1, 0.85)
+	style.set_border_width_all(3)
+	return style
+
+
 func _draw_disc(side: int) -> void:
 	var shown := player != null and player.is_alive() and not player.watching and side != 0
 	_disc.visible = shown
@@ -248,12 +259,10 @@ func _draw_disc(side: int) -> void:
 	if not shown:
 		return
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = game.side_colour(side)
-	style.set_corner_radius_all(40)
-	style.border_color = Color(1, 1, 1, 0.85)
-	style.set_border_width_all(3)
-	_disc.add_theme_stylebox_override("panel", style)
+	var colour := game.side_colour(side)
+	if _disc_style == null or _disc_style.bg_color != colour:
+		_disc_style = _make_disc_style(colour)
+		_disc.add_theme_stylebox_override("panel", _disc_style)
 	_disc_label.text = "S" if side == HsGame.SEEKERS else "H"
 
 	if side == HsGame.SEEKERS:

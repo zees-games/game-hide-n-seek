@@ -21,6 +21,7 @@ Read the family [CLAUDE.md](../../CLAUDE.md) first; this file is only what is sp
 | `game/hs_game.gd`, `hs_rules.gd` | the simulation: the draw, hide/seek, catching, conversion, taunts, falls, beacons, bots; a `GSMatchRules` whose outcome is whatever `HsGame` decided |
 | `game/hs_map_doc.gd`, `hs_map.gd`, `hs_doors.gd`, `hs_catalogue.gd` | what a map is (boxes, props by catalogue id, lights, doors, toys, spawns), validated; a map built (with its gs-props `GSPropBodyBox`); the doors; every map the server has and the built-in practice house |
 | `game/hs_props.gd`, `hs_materials.gd` | the prop catalogue (`props/catalogue.json`) and each prop's collision pieces (`props/pieces.json`); surfaces: Kenney's prototype grid under a pastel for every building surface, the rest made in code |
+| `game/hs_native.gd`, `hs_game_catching.gd` | whether a subclass's override keeps a ported system in script; who touches and watches a hider. What gs-sim answers, its switches and its verify runs: [comment-notes](docs/comment-notes.md) |
 | `game/hs_player.gd`, `hs_controller.gd` | one person (body, caught, sight meter, hold, beacon); `GSFpsController` with the HOLD modifier |
 | `game/hs_config.gd`, `hs_paths.gd` | every rule a round is played under; `rebase` for pack delivery |
 | `game/hs_module.gd`, `hs_services.gd`, `hs_vote.gd`, `hs_progress.gd`, `hs_spectate.gd`, `hs_server.gd` | the `GSGameModule` (cvars, `hs_status`/`hs_maps`/`hs_catch`/`hs_map`, stand-ins, delivered maps); chat/voice/moderation; the map vote; stats; spectating |

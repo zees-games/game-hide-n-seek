@@ -22,6 +22,13 @@ The longer reasoning that used to sit above code in the files below, kept here w
 
 - `_step_round_people` is gs-sim's GSSimCrowdStep: `_walk_bind` loads everybody's feet and flags once a tick, straight after `_sight_bind`, whose arrays it shares, and each bot's step is one call. `_sight_stale` sends both back to the script for the rest of the tick. `is_alive` is asked in script while packing, so an override of it counts. `HS_WALK_VERIFY=1` asks the script beside every step and keeps the script's.
 - `door_for` is gs-sim's GSSimDoorReach: `pose_at` writes a panel after posing its body, from the body's own transform. `HS_DOORS_VERIFY=1` is the same check for it.
+- Which doors to pose, where a panel is, what it sweeps, and the bots' searches over the doors (`_find_detour`, `_open_door_index_near`) are gs-sim's GSSimDoorState (`HsDoors.native_state`), told of every use, reset and tick rate as they happen. It is made with the map; a script `pose_at` drops it until the next map, because the poses it counts on are then not its own. The `_los` and floor checks after `_find_detour` stay in script.
+- `_next_corner` is gs-sim's GSSimBotWalk (`_corner_bind` hands it the tick's space), with the rays of `_body_clear`.
+- Every one follows `hs_native_doors` or `hs_native_walk` and that switch's verify, and an override of a ported method (`STATE_HOOKS`, `CORNER_HOOKS`, `DOOR_HOOKS`) keeps its system in script, logged once.
+
+## `game/hs_game_catching.gd`, natively
+
+- `_judge_catching` asks gs-sim's GSSimCatching once a tick for every hider: who touches them, and who watches those nobody touches. The seekers are listed before the first catch of the tick, so one batch gives what asking hider by hider gave. `HS_CATCH_VERIFY=1` asks the script beside every answer and keeps the script's; an override of `_toucher`, `_watcher` or `_clear_between` keeps it in script.
 
 ## `HsMapImport.wire` (game/hs_map_import.gd)
 

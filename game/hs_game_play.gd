@@ -1,6 +1,5 @@
-extends "hs_game_state.gd"
+extends "hs_game_catching.gd"
 ## The round's rules in play of [HsGame]: catching, doors, toys, taunts, beacons (a middle layer, split off for size); never used on its own.
-
 
 
 func _on_round_started(number: int) -> void:
@@ -163,9 +162,14 @@ func _advance_catching(delta: float) -> void:
 				and not is_loading(seeker.player_id):
 			hunting.append(seeker)
 
-	for hider in players_on(HIDERS):
+	var hiding := players_on(HIDERS)
+	var judged := _judge_catching(hiding, hunting)
+
+	for slot in hiding.size():
 		if phase != Phase.SEEK or _decided:
 			return
+
+		var hider := hiding[slot]
 
 		if not hider.is_alive() or hider.watching or hider.caught:
 			continue
@@ -177,14 +181,14 @@ func _advance_catching(delta: float) -> void:
 			continue
 
 		if config.catches_by_touch():
-			var toucher := _toucher(hider, hunting)
+			var toucher := _judged(hider, hunting, judged, slot, false)
 
 			if toucher != null:
 				catch(hider.player_id, toucher.player_id, CAUGHT_TAG)
 				continue
 
 		if config.catches_by_sight():
-			var watcher := _watcher(hider, hunting)
+			var watcher := _judged(hider, hunting, judged, slot, true)
 
 			if watcher != null:
 				hider.watched_by = watcher.player_id
@@ -194,55 +198,6 @@ func _advance_catching(delta: float) -> void:
 
 			if hider.sight_meter >= 1.0:
 				catch(hider.player_id, hider.watched_by, CAUGHT_SIGHT)
-
-
-## The first seeker touching [param hider], or null.
-func _toucher(hider: HsPlayer, hunting: Array[HsPlayer]) -> HsPlayer:
-	var at := hider.controller.state.position
-
-	for seeker in hunting:
-		var there := seeker.controller.state.position
-		var flat := Vector2(at.x - there.x, at.z - there.z).length()
-
-		if flat > config.tag_range or absf(at.y - there.y) > TAG_HEIGHT:
-			continue
-
-		var middle := Vector3(0.0, 0.9, 0.0)
-
-		if _clear_between(there + middle, at + middle):
-			return seeker
-
-	return null
-
-
-## A seeker who can see [param hider] now, or null: in range, inside their view cone, nothing solid
-## between their eyes and the hider's head or chest. Furniture blocks sight, people do not, so a
-## seeker standing in front of another seeker has seen the hider too.
-func _watcher(hider: HsPlayer, hunting: Array[HsPlayer]) -> HsPlayer:
-	var half := deg_to_rad(config.sight_fov * 0.5)
-	var crouched := hider.controller.state.crouch_fraction > 0.5
-	var points: Array[Vector3] = [
-		hider.controller.state.position + Vector3(0.0, 0.7 if crouched else 1.6, 0.0),
-		hider.controller.state.position + Vector3(0.0, 0.45 if crouched else 1.0, 0.0),
-	]
-
-	for seeker in hunting:
-		var eye := seeker.eye_position()
-		var forward := seeker.aim_direction()
-
-		for point in points:
-			var toward := point - eye
-
-			if toward.length() > config.sight_range or toward.length() < 0.01:
-				continue
-
-			if forward.angle_to(toward) > half:
-				continue
-
-			if _clear_between(eye, point, true):
-				return seeker
-
-	return null
 
 
 ## [param id] is caught: by [param by] (a seeker, or empty for a fall), [param how] one of the
@@ -515,13 +470,11 @@ func _advance_flashlights() -> void:
 	if not authoritative:
 		return
 
-	var cfg := flashlight_conf()
-	var map_id := str(map_doc.get("id", ""))
-
-	for player: HsPlayer in players.values():
+	for id: StringName in players:
+		var player: HsPlayer = players[id]
 		if not player.flashlight_ready:
 			player.flashlight_ready = true
-			player.flashlight = HsFlashlight.starts_on(cfg, map_id, map_doc)
+			player.flashlight = HsFlashlight.starts_on(flashlight_conf(), str(map_doc.get("id", "")), map_doc)
 
 
 ## A living player switches their light, on any side. Refused where the map or the config disallows it. Server side.

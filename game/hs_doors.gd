@@ -2,6 +2,7 @@ extends Node3D
 
 const HsMapDoc := preload("hs_map_doc.gd")
 const HsMaterials := preload("hs_materials.gd")
+const HsNative := preload("hs_native.gd")
 
 ## A map's doors: panels a player opens and shuts with the use key.
 ## A door's pose is a pure function of the tick and the last use, `(open, since)`, so only a use is sent (`DOOR`: which, which way, the tick) and a late client poses the past correctly.
@@ -29,13 +30,20 @@ var doors: Array[Dictionary] = []
 
 ## [method door_for] asks gs-sim's GSSimDoorReach (the panels written as each door is posed) when the library has it, to the
 ## script's bit (`headless_native_walk`); off (cvar `hs_native_doors`) or with no library, the script answers.
+## The doors' state (which to pose, where a panel is, what it sweeps, the bots' searches) is its GSSimDoorState under the same switch.
 static var native_reach: bool = true
-## Asks the script beside every native [method door_for], counts and logs every difference, and keeps the script's.
+## Asks the script beside every native answer, counts and logs every difference, and keeps the script's.
 static var reach_verify := OS.get_environment("HS_DOORS_VERIFY") == "1"
 static var reach_checked := 0
 static var reach_mismatches := 0
 
+## What a subclass may define again and still be asked: any of these keeps the door state in script.
+const STATE_HOOKS: PackedStringArray = [
+	"fraction", "moving", "is_open", "is_flipped", "flips_for", "panel_transform", "panel_ends", "pose_at", "sweeps", "apply", "reset", "set_tick_rate",
+]
+
 var _reach: Object = null
+var _state: Object = null
 
 
 func build(doc: Dictionary) -> void:
@@ -64,6 +72,7 @@ func build(doc: Dictionary) -> void:
 		})
 
 	_reach_reset()
+	_state_reset()
 	pose_at(0)
 
 
@@ -74,6 +83,7 @@ func clear() -> void:
 
 	doors.clear()
 	_reach = null
+	_state = null
 
 
 func count() -> int:
@@ -114,17 +124,20 @@ func _draw(body: StaticBody3D, spec: Dictionary, size: Vector3) -> void:
 
 ## Every door back to how the map has it. The top of every round.
 func reset() -> void:
-	for door in doors:
+	for index in range(doors.size()):
+		var door := doors[index]
 		door["open"] = bool((door["spec"] as Dictionary)["open"])
 		door["since"] = -1
 		door["flip"] = false
+		_state_sync(index)
 
 
 func set_tick_rate(rate: int) -> void:
 	tick_rate = maxi(rate, 1)
 
-	for door in doors:
-		door["ticks"] = maxi(1, roundi(float((door["spec"] as Dictionary)["seconds"]) * float(tick_rate)))
+	for index in range(doors.size()):
+		doors[index]["ticks"] = maxi(1, roundi(float((doors[index]["spec"] as Dictionary)["seconds"]) * float(tick_rate)))
+		_state_sync(index)
 
 
 func is_open(index: int) -> bool:
@@ -166,6 +179,7 @@ func apply(index: int, open: bool, flip: bool, tick: int) -> void:
 	doors[index]["open"] = open
 	doors[index]["flip"] = flip
 	doors[index]["since"] = tick
+	_state_sync(index)
 
 
 func is_flipped(index: int) -> bool:
@@ -194,12 +208,22 @@ func flips_for(index: int, user: Vector3) -> bool:
 ## Where door [param index]'s panel is at [param f] of the way open, as a world transform.
 ## [param flip] -1 means "as the door is now".
 func panel_transform(index: int, f: float, flip: int = -1) -> Transform3D:
-	var spec: Dictionary = doors[index]["spec"]
+	if _state == null or not native_reach or index < 0:
+		return panel_transform_script(index, f, flip)
+	var panel: Transform3D = _state.call(&"panel", index, f, flip)  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a panel)
+	if reach_verify:
+		return _verified("panel_transform", index, panel, panel_transform_script(index, f, flip))
+	return panel
+
+
+## [method panel_transform] in script.
+func panel_transform_script(index: int, f: float, flip: int = -1) -> Transform3D:
+	var spec: Dictionary = doors[index]["spec"]  # perf-lint: allow untyped_array (a door of the map document)
 	var size := HsMapDoc.v3(spec["size"])
 	var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(spec["yaw"]))), HsMapDoc.v3(spec["at"]))
-	var side := 1.0 if str(spec["hinge"]) == "right" else -1.0
+	var side := 1.0 if str(spec["hinge"]) == "right" else -1.0  # perf-lint: allow string_build (the script fallback)
 
-	match str(spec["motion"]):
+	match str(spec["motion"]):  # perf-lint: allow string_build (the script fallback)
 		"slide":
 			var along := float(spec["travel"]) if float(spec["travel"]) > 0.0 else size.x
 			return frame * Transform3D(Basis.IDENTITY, Vector3(side * along * f, 0.0, 0.0))
@@ -229,16 +253,95 @@ func panel_ends(index: int, f: float) -> PackedVector3Array:
 ## Poses every door for [param tick]. Cheap enough to call every tick: a door at rest is
 ## written once and skipped after.
 func pose_at(tick: int) -> void:
+	if _state == null or not native_reach:
+		pose_at_script(tick)
+		return
+	var due: PackedInt32Array = _state.call(&"due", tick)  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
+	if reach_verify:
+		due = _verified("pose_at", tick, due, _due_script(tick))
+	for index in due:
+		_pose(index, fraction(index, tick))
+
+
+## [method pose_at] in script. The native state has not seen these poses, so it is dropped until the next map.
+func pose_at_script(tick: int) -> void:
+	_state = null
 	for index in range(doors.size()):
 		var f := fraction(index, tick)
+		if not _is_posed(index, f):
+			_pose(index, f)
+
+
+func _is_posed(index: int, f: float) -> bool:
+	var door := doors[index]
+	return door.has("posed") and is_equal_approx(float(door["posed"]), f)
+
+
+func _due_script(tick: int) -> PackedInt32Array:
+	var due := PackedInt32Array()
+	for index in range(doors.size()):
+		if not _is_posed(index, fraction(index, tick)):
+			due.append(index)
+	return due
+
+
+func _pose(index: int, f: float) -> void:
+	doors[index]["posed"] = f
+	_place(doors[index]["body"], panel_transform(index, f))
+	_reach_pose(index)
+
+
+## [member reach_verify]: counts one native answer against the script's, logs a difference and gives the script's.
+func _verified(what: String, about: int, native: Variant, want: Variant) -> Variant:
+	reach_checked += 1
+	if native != want:
+		reach_mismatches += 1
+		push_error("HsDoors.%s(%d): native %s, script %s" % [what, about, native, want])  # perf-lint: allow string_build (reach_verify only)
+	return want
+
+
+## The native door state for whoever searches the doors (the bots), or null while the script answers.
+func native_state() -> Object:
+	return _state if native_reach else null
+
+
+## A native table of how these doors open, or none (no library or an older one, [member native_reach] off, no doors, a subclass's own rules).
+func _state_reset() -> void:
+	_state = null
+	# Read with get(): a GameSpice Sim without the row is a parse error when it is indexed.
+	var modules: Dictionary = GSSim.MODULES  # perf-lint: allow untyped_array (gs-sim's own table)
+	if not native_reach or doors.is_empty() or not GSSim.has(&"door_state") or HsNative.overridden(self, "hs_doors.gd", STATE_HOOKS, "doors"):
+		return
+	var rows := PackedFloat64Array()
+	for door in doors:
+		rows.append_array(build_spec_row(door["spec"]))
+	var state: Object = ClassDB.instantiate(modules.get(&"door_state", &""))
+	if state == null or not bool(state.call(&"set_specs", rows)):  # perf-lint: allow dynamic_call (once a map)
+		return
+	_state = state
+	for index in range(doors.size()):
+		_state_sync(index)
+
+
+## One door of the document as GSSimDoorState.set_specs reads it.
+static func build_spec_row(spec: Dictionary) -> PackedFloat64Array:  # perf-lint: allow untyped_array (a door of the map document)
+	var motion := str(spec["motion"])
+	var row := PackedFloat64Array(spec["at"] as Array)
+	row.append_array(PackedFloat64Array(spec["size"] as Array))
+	row.append_array(PackedFloat64Array([
+		spec["yaw"], spec["angle"], spec["travel"],
+		1.0 if str(spec["hinge"]) == "right" else -1.0,
+		1.0 if motion == "slide" else (2.0 if motion == "lift" else 0.0),
+		1.0 if bool(spec["away"]) else 0.0,
+	]))
+	return row
+
+
+## Door [param index]'s last use into the native state: after every change of it.
+func _state_sync(index: int) -> void:
+	if _state != null:
 		var door := doors[index]
-
-		if door.has("posed") and is_equal_approx(float(door["posed"]), f):
-			continue
-
-		door["posed"] = f
-		_place(door["body"], panel_transform(index, f))
-		_reach_pose(index)
+		_state.call(&"set_state", index, door["open"], door["flip"], door["since"], door["ticks"])  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a use)
 
 
 ## A native panel table for these doors, or none (no library, [member native_reach] off, no doors); [method pose_at] fills it.
@@ -318,6 +421,17 @@ func door_for_script(eyes: Vector3, aim: Vector3, reach: float = REACH) -> int:
 ## panel passes through between [param from] and [param to] of the way open.
 ## [param flip] as in [method panel_transform].
 func sweeps(index: int, feet: Vector3, radius: float, height: float, from: float, to: float,
+		flip: int = -1) -> bool:
+	if _state == null or not native_reach or index < 0:
+		return sweeps_script(index, feet, radius, height, from, to, flip)
+	var swept := bool(_state.call(&"sweeps", index, feet, radius, height, from, to, flip))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a body)
+	if reach_verify:
+		return _verified("sweeps", index, swept, sweeps_script(index, feet, radius, height, from, to, flip))
+	return swept
+
+
+## [method sweeps] in script.
+func sweeps_script(index: int, feet: Vector3, radius: float, height: float, from: float, to: float,
 		flip: int = -1) -> bool:
 	var size := HsMapDoc.v3((doors[index]["spec"] as Dictionary)["size"])
 

@@ -628,6 +628,7 @@ game/hs_figure.gd
 game/hs_flashlight.gd
 game/hs_game.gd
 game/hs_game_base.gd
+game/hs_game_catching.gd
 game/hs_game_play.gd
 game/hs_game_rotation.gd
 game/hs_game_state.gd
@@ -637,6 +638,7 @@ game/hs_map_config.gd
 game/hs_map_doc.gd
 game/hs_map_drop.gd
 game/hs_materials.gd
+game/hs_native.gd
 game/hs_paths.gd
 game/hs_player.gd
 game/hs_progress.gd

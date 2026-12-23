@@ -15,9 +15,11 @@ static var NATIVE_SWITCHES: Array[Array] = [
 	["hs_native_sight", HsPaths.rebase("res://game/hs_bots_sight.gd"), "native_sight",
 		"1: the stand-ins' bodies in sight (sees, nearest seeker, visible prey) are asked of gs-sim over one table a tick when its library is installed (the same answers to the bit); 0: in script. Without the library it is script either way"],
 	["hs_native_walk", HsPaths.rebase("res://game/hs_bots_walk.gd"), "native_walk",
-		"1: the stand-ins' step round people beside them is asked of gs-sim over one table a tick when its library is installed (the same move to the bit); 0: in script. Without the library it is script either way"],
+		"1: the stand-ins' step round people beside them, their path's next corner and their searches over the doors are asked of gs-sim when its library is installed (the same move to the bit); 0: in script. Without the library it is script either way"],
 	["hs_native_doors", HsPaths.rebase("res://game/hs_doors.gd"), "native_reach",
-		"1: which door somebody would use is asked of gs-sim over the posed panels when its library is installed (the same door to the bit); 0: in script. Turning it on again takes effect at the next map. Without the library it is script either way"],
+		"1: which door somebody would use, which doors to pose and what a panel sweeps are asked of gs-sim when its library is installed (the same door to the bit); 0: in script. Turning it on again takes effect at the next map. Without the library it is script either way"],
+	["hs_native_catch", HsPaths.rebase("res://game/hs_game_catching.gd"), "native_catch",
+		"1: who touches and who watches a hider is asked of gs-sim in one call a tick when its library is installed (the same catch to the bit); 0: in script. Without the library it is script either way"],
 ]
 ## Ask the script beside every native answer, count and log every difference, and keep the script's.
 static var sight_verify := OS.get_environment("HS_SIGHT_VERIFY") == "1"

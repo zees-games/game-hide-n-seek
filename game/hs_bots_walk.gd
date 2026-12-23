@@ -1,13 +1,20 @@
 extends "hs_bots_survey.gd"
+
+const HsNative := preload("hs_native.gd")
 ## The doors, the corners and the walking helpers of [HsBots] (a middle layer, split off for size); never loaded on its own.
 
 ## [method _step_round_people] asks gs-sim's GSSimCrowdStep over the tick's people ([method _walk_bind]) when the library has it;
-## off (cvar `hs_native_walk`), with no library, or once a body moved mid-tick, the script answers.
+## off (cvar `hs_native_walk`), with no library, or once a body moved mid-tick, the script answers. The same switch has
+## the searches over the doors asked of its GSSimDoorState and the corners of its GSSimBotWalk.
 static var native_walk: bool = true
 ## Ask the script beside every native step, count and log every difference, and keep the script's.
 static var walk_verify := OS.get_environment("HS_WALK_VERIFY") == "1"
 static var walk_checked := 0
 static var walk_mismatches := 0
+
+## What a subclass may define again and still be asked: these keep the corners, or the door searches, in script.
+const CORNER_HOOKS: PackedStringArray = ["_pass_within", "_body_clear", "_door_rids"]
+const DOOR_HOOKS: PackedStringArray = ["_door_on_level"]
 
 const PERSON_ALIVE := 1
 const PERSON_WATCHING := 2
@@ -15,6 +22,8 @@ const PERSON_WATCHING := 2
 const ROUND_WITHIN := 1.1
 const ROUND_HEIGHT := 1.5
 const ROUND_WEIGHT := 2.0
+## A corner within this height of the feet is on the bot's level.
+const CORNER_LEVEL := 0.9
 
 ## The tick's people in the players' order: feet, flags (the bits above, and the sight's), and each player's slot.
 var _people_at := PackedVector3Array()
@@ -23,13 +32,25 @@ var _people_index: Dictionary[HsPlayer, int] = {}
 var _walk_table: Object = null
 var _walk_tried := false
 var _walk_ready := false
+var _corner_ray: Object = null
+var _corner_walker: Object = null
+var _corner_tried := false
+var _corner_ready := false
+## The door state last given a bot's body, and whether this bot's own rules leave the doors to it.
+var _doors_state: Object = null
+var _doors_tried := false
+var _doors_native := false
+## What [method _find_detour] found: the two waypoints, the free edge at waist height, and the ends of the two lines to look along from it.
+var _detour_points := PackedVector3Array()
 
 
 ## Hands the tick's people to the native table before the bots are driven; [param packed] when the sight already wrote them this tick.
 func _walk_bind(players: Dictionary, packed: bool) -> void:  # perf-lint: allow untyped_array (the game keeps its players in an untyped Dictionary)
 	_walk_ready = false
+	_corner_ready = false
 	if not native_walk:
 		return
+	_corner_bind()
 	if not _walk_tried:
 		_walk_tried = true
 		if GSSim.has(&"crowd_step"):
@@ -40,6 +61,54 @@ func _walk_bind(players: Dictionary, packed: bool) -> void:  # perf-lint: allow 
 	if _walk_table == null or (not packed and not _pack_people(players)):
 		return
 	_walk_ready = bool(_walk_table.call(&"load", _people_at, _people_flags, PERSON_ALIVE | PERSON_WATCHING, PERSON_ALIVE))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
+
+
+## The native corner walk and its ray, made once, then the tick's space handed to the ray.
+func _corner_bind() -> void:
+	if not _corner_tried:
+		_corner_tried = true
+		if GSSim.has(&"bot_walk") and GSSim.has(&"sight") and not HsNative.overridden(self, "hs_bots_walk.gd", CORNER_HOOKS, "bot corners"):
+			var modules: Dictionary = GSSim.MODULES  # perf-lint: allow untyped_array (gs-sim's own table)
+			_corner_ray = ClassDB.instantiate(modules.get(&"sight", &""))
+			_corner_walker = ClassDB.instantiate(modules.get(&"bot_walk", &""))
+			_corner_walker.call(&"set_sight", _corner_ray)  # perf-lint: allow dynamic_call (once, when it is made)
+			_corner_walker.call(&"set_rules", HsPlayer.BODY_RADIUS, HsPlayer.BODY_STEP, CORNER_CLOSE, CORNER_LEVEL)  # perf-lint: allow dynamic_call (once, when it is made)
+	if _corner_walker == null:
+		return
+	var world := (game as Node3D).get_world_3d()  # perf-lint: allow singleton_lookup (once a tick)
+	var space := world.direct_space_state if world != null else null  # perf-lint: allow singleton_lookup (once a tick)
+	_corner_ray.call(&"bind", space, _body_mask(), _door_rids(), null, null, 0, Vector3.ZERO, 0.0, 0.0)  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
+	_corner_ready = true
+
+
+func _body_mask() -> int:
+	var physics: GSPhysicsLayout = game.get("physics")  # perf-lint: allow dynamic_call (once a tick, and the script fallback)
+	return physics.layer_mask(&"world") | physics.layer_mask(&"prop") if physics != null else 1
+
+
+## [member walk_verify]: counts one native answer against the script's, logs a difference and gives the script's.
+func _walk_verified(what: String, at: Vector3, native: Variant, want: Variant) -> Variant:
+	walk_checked += 1
+	if native != want:
+		walk_mismatches += 1
+		push_error("HsBots.%s at %s: native %s, script %s" % [what, at, native, want])  # perf-lint: allow string_build (walk_verify only)
+	return want
+
+
+## [param doors]' native state, knowing a bot's body, or null when the script searches them.
+func _doors_table(doors: Object) -> Object:
+	if not native_walk:
+		return null
+	if not _doors_tried:
+		_doors_tried = true
+		_doors_native = not HsNative.overridden(self, "hs_bots_walk.gd", DOOR_HOOKS, "bot doors")
+	if not _doors_native:
+		return null
+	var state: Object = doors.call(&"native_state")  # perf-lint: allow dynamic_call (the map's doors, asked by name as everywhere here)
+	if state != null and state != _doors_state:
+		state.call(&"set_body", HsPlayer.BODY_RADIUS, HsPlayer.BODY_STEP + 0.1, HsPlayer.BODY_CROUCH, DETOUR_LOOK)  # perf-lint: allow dynamic_call (once a map)
+	_doors_state = state
+	return state
 
 
 func _pack_people(players: Dictionary) -> bool:  # perf-lint: allow untyped_array (the game keeps its players in an untyped Dictionary)
@@ -63,30 +132,70 @@ func _pack_people(players: Dictionary) -> bool:  # perf-lint: allow untyped_arra
 func _door_detour(at: Vector3, corner: Vector3, seeker: bool = false) -> Array:
 	var map: Node3D = game.get("map")
 	var doors: Object = map.get("doors") if map != null else null
-	var none := [-1, PackedVector3Array()]
-	if doors == null or int(doors.call("count")) == 0:
-		return none
+	var index := -1
+	if doors != null and int(doors.call("count")) > 0:
+		index = _find_detour(doors, at, corner)
+	if index < 0:
+		return [-1, PackedVector3Array()]
+	var out := _detour_points.slice(0, 2)
+	# Room past the free edge for a body: a gap narrower than a body (the edge near a wall)
+	# is no way round, and a bot tried it for a minute in a flat's corridor.
+	if not _los(_detour_points[2], _detour_points[3]):
+		return [index, PackedVector3Array()]
+	# A seeker only: the gap between the free edge and a wall or fence on the detour's side must take a body, or the first waypoint
+	# wedges it. A fleeing hider keeps the old behaviour: a door-only result left it wedged against the panel.
+	if seeker and not _los(_detour_points[2], _detour_points[4]):
+		return [index, PackedVector3Array()]
+	if nav.is_ready():
+		for i in range(out.size()):
+			var floor_at := nav.closest(out[i])
+			if Vector2(floor_at.x - out[i].x, floor_at.z - out[i].z).length() > 0.45 or absf(floor_at.y - at.y) > HsPlayer.BODY_STEP + 0.1:
+				# No way round (the free edge is against a wall): the door, but no points.
+				return [index, PackedVector3Array()]
+			out[i] = floor_at
+	return [index, out]
+
+
+## The door whose open panel the walk from [param at] to [param corner] crosses, or -1; how to go round it is in [member _detour_points].
+func _find_detour(doors: Object, at: Vector3, corner: Vector3) -> int:
+	var table := _doors_table(doors)
+	if table == null:
+		return _find_detour_script(doors, at, corner)
+	var index := int(table.call(&"detour", at, corner, int(game.get("_tick"))))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a bot)
+	var points := PackedVector3Array()
+	if index >= 0:
+		points = table.call(&"detour_points")  # perf-lint: allow dynamic_call (only with a panel in the way)
+	if walk_verify:
+		var want := _find_detour_script(doors, at, corner)
+		if want >= 0:
+			_walk_verified("_find_detour points", at, points, _detour_points)
+		return _walk_verified("_find_detour", at, index, want)
+	_detour_points = points
+	return index
+
+
+## [method _find_detour] in script.
+func _find_detour_script(doors: Object, at: Vector3, corner: Vector3) -> int:
 	var to := Vector2(corner.x - at.x, corner.z - at.z)
 	if to.length() < 0.05:
-		return none
+		return -1
 	var a := Vector2(at.x, at.z)
-	var heading := to.normalized()
-	var b := a + heading * minf(to.length(), DETOUR_LOOK)
+	var b := a + to.normalized() * minf(to.length(), DETOUR_LOOK)
 	var clear := HsPlayer.BODY_RADIUS + 0.08
-	var tick := int(game.get("_tick"))
-	var specs: Array = doors.get("doors")
+	var tick := int(game.get("_tick"))  # perf-lint: allow dynamic_call (the script fallback)
+	var specs: Array[Dictionary] = doors.get("doors")  # perf-lint: allow dynamic_call (the doors' own table, read by name)
 	for index in range(specs.size()):
-		var spec: Dictionary = (specs[index] as Dictionary)["spec"]
-		if str(spec["motion"]) != "swing":
+		var spec: Dictionary = specs[index]["spec"]  # perf-lint: allow untyped_array (a door of the map document)
+		if str(spec["motion"]) != "swing":  # perf-lint: allow string_build (the script fallback)
 			continue
-		var c: Array = spec["at"]
+		var c: Array = spec["at"]  # perf-lint: allow untyped_array (three numbers of a JSON document)
 		if not _door_on_level(spec, at) or Vector2(float(c[0]) - at.x, float(c[2]) - at.z).length() > 3.5:
 			continue
-		var f: float = doors.call("fraction", index, tick)
+		var f: float = doors.call("fraction", index, tick)  # perf-lint: allow dynamic_call (the script fallback)
 		# Shut or nearly: a doorway, the use key's business.
 		if f < 0.1:
 			continue
-		var ends: PackedVector3Array = doors.call("panel_ends", index, f)
+		var ends: PackedVector3Array = doors.call("panel_ends", index, f)  # perf-lint: allow dynamic_call (the script fallback)
 		var h := Vector2(ends[0].x, ends[0].z)
 		var e := Vector2(ends[1].x, ends[1].z)
 		var length := h.distance_to(e)
@@ -99,43 +208,31 @@ func _door_detour(at: Vector3, corner: Vector3, seeker: bool = false) -> Array:
 		# The panel is in the way only when the walk crosses it: the corner on its far side and the
 		# crossing on the panel itself, not at its hinge end (that is the doorway, and a body
 		# rubbing the frame slides past). Walking alongside it on the corner's own side is not.
-		var blocked := false
-		if signf(side_a) != signf(normal.dot(Vector2(corner.x, corner.z) - h)) and signf(side_a) != signf(side_b) \
-				and absf(side_a - side_b) > 0.001:
-			var cross := a + (b - a) * (side_a / (side_a - side_b))
-			var on := along.dot(cross - h)
-			blocked = on > 0.1 and on < length + clear
-		if not blocked:
+		if signf(side_a) == signf(normal.dot(Vector2(corner.x, corner.z) - h)) or signf(side_a) == signf(side_b) \
+				or absf(side_a - side_b) <= 0.001:
 			continue
-		var near := signf(side_a) if side_a != 0.0 else 1.0
-		var k := HsPlayer.BODY_RADIUS + 0.35
-		var first := e + along * k + normal * near * 0.3
-		# Past the tip by more than a body's radius: at 0.15 the line to this point passed 0.3 m from
-		# it for a seeker coming back out of the pocket behind the panel, and clipped it (hs_village's
-		# door 13, nine seconds against its free edge).
-		var second := e + along * (HsPlayer.BODY_RADIUS + 0.12) - normal * near * k
-		var out := PackedVector3Array([Vector3(first.x, at.y, first.y), Vector3(second.x, at.y, second.y)])
-		# Room past the free edge for a body: a gap narrower than a body (the edge near a wall)
-		# is no way round, and a bot tried it for a minute in a flat's corridor.
-		var waist := Vector3(0.0, 0.6, 0.0)
-		var edge := Vector3(e.x, at.y, e.y) + waist
-		if not _los(edge, edge + Vector3(along.x, 0.0, along.y) * (k + HsPlayer.BODY_RADIUS)):
-			return [index, PackedVector3Array()]
-		# A seeker only: the gap between the free edge and a wall or fence on the detour's side must take a body, or the first waypoint
-		# wedges it. A fleeing hider keeps the old behaviour: a door-only result left it wedged against the panel.
-		if seeker:
-			var pinch := edge + Vector3(-along.y, 0.0, along.x) * near * -1.0 * (HsPlayer.BODY_RADIUS * 2.0 + 0.05)
-			if not _los(edge, pinch):
-				return [index, PackedVector3Array()]
-		if nav.is_ready():
-			for i in range(out.size()):
-				var floor_at := nav.closest(out[i])
-				if Vector2(floor_at.x - out[i].x, floor_at.z - out[i].z).length() > 0.45 or absf(floor_at.y - at.y) > HsPlayer.BODY_STEP + 0.1:
-					# No way round (the free edge is against a wall): the door, but no points.
-					return [index, PackedVector3Array()]
-				out[i] = floor_at
-		return [index, out]
-	return none
+		var cross := a + (b - a) * (side_a / (side_a - side_b))
+		var on := along.dot(cross - h)
+		if on > 0.1 and on < length + clear:
+			_write_detour(at, e, along, normal, signf(side_a) if side_a != 0.0 else 1.0)
+			return index
+	return -1
+
+
+## The way round a panel whose free edge is at [param e], for a walk on its [param near] side, into [member _detour_points].
+func _write_detour(at: Vector3, e: Vector2, along: Vector2, normal: Vector2, near: float) -> void:
+	var k := HsPlayer.BODY_RADIUS + 0.35
+	var first := e + along * k + normal * near * 0.3
+	# Past the tip by more than a body's radius: at 0.15 the line to this point passed 0.3 m from
+	# it for a seeker coming back out of the pocket behind the panel, and clipped it (hs_village's
+	# door 13, nine seconds against its free edge).
+	var second := e + along * (HsPlayer.BODY_RADIUS + 0.12) - normal * near * k
+	var edge := Vector3(e.x, at.y, e.y) + Vector3(0.0, 0.6, 0.0)
+	_detour_points = PackedVector3Array([  # perf-lint: allow alloc (only with a panel in the way)
+		Vector3(first.x, at.y, first.y), Vector3(second.x, at.y, second.y), edge,
+		edge + Vector3(along.x, 0.0, along.y) * (k + HsPlayer.BODY_RADIUS),
+		edge + Vector3(-along.y, 0.0, along.x) * near * -1.0 * (HsPlayer.BODY_RADIUS * 2.0 + 0.05),
+	])
 
 
 func _door_fraction(index: int) -> float:
@@ -146,19 +243,31 @@ func _door_fraction(index: int) -> float:
 
 func _next_corner(state: Dictionary, at: Vector3) -> Vector3:
 	var path: PackedVector3Array = state["path"]
+	if path.is_empty():
+		return at
 	var corner: int = state["corner"]
+	if _corner_ready and native_walk:
+		var passed := int(_corner_walker.call(&"next_corner", path, corner, at))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a bot)
+		corner = _walk_verified("_next_corner", at, passed, _next_corner_script(path, corner, at)) if walk_verify else passed
+	else:
+		corner = _next_corner_script(path, corner, at)
+	state["corner"] = corner
+	return path[mini(corner, path.size() - 1)]
+
+
+## [method _next_corner] in script: the first corner from [param corner] on not passed yet.
+func _next_corner_script(path: PackedVector3Array, corner: int, at: Vector3) -> int:
 	# Passed when near it flat and on its level: on a switchback stair the next flight's corner is over the bot's head. A sharp turn
 	# (a doorway entered from along its wall) is passed only close to, or a bot cut the corner into the jamb.
 	while corner < path.size() - 1 and Vector2(path[corner].x - at.x, path[corner].z - at.z).length() < _pass_within(path, corner) \
-			and absf(path[corner].y - at.y) < 0.9:
+			and absf(path[corner].y - at.y) < CORNER_LEVEL:
 		# Not until the way to the next one is open to a body: passed early, a bot turning round
 		# the end of a gallery's rail walked into the rail's end post and stood there thirteen
 		# seconds (`headless_bots` round 7, the manor's landing).
 		if Vector2(path[corner].x - at.x, path[corner].z - at.z).length() > CORNER_CLOSE and not _body_clear(at, path[corner + 1]):
 			break
 		corner += 1
-	state["corner"] = corner
-	return path[mini(corner, path.size() - 1)] if not path.is_empty() else at
+	return corner
 
 
 ## Whether a body walking straight from [param at] to [param to] on one level meets no wall or furniture at a rail's bar height (three lines).
@@ -173,8 +282,7 @@ func _body_clear(at: Vector3, to: Vector3) -> bool:
 	if world == null:
 		return true
 	var space := world.direct_space_state
-	var physics: GSPhysicsLayout = game.get("physics")
-	var mask := physics.layer_mask(&"world") | physics.layer_mask(&"prop") if physics != null else 1
+	var mask := _body_mask()
 	var side := flat.normalized().cross(Vector3.UP) * HsPlayer.BODY_RADIUS
 	for height in [0.47, 0.97]:
 		var up := Vector3(0.0, height, 0.0)
@@ -302,7 +410,7 @@ func _through_doorway(state: Dictionary, at: Vector3, t: float) -> bool:
 	var tick := int(game.get("_tick"))
 	var specs: Array = doors.get("doors")
 	for index in range(specs.size()):
-		var spec: Dictionary = (specs[index] as Dictionary)["spec"]
+		var spec: Dictionary = specs[index]["spec"]
 		if not _door_on_level(spec, at) or float(doors.call("fraction", index, tick)) < 0.9:
 			continue
 		var frame: Transform3D = doors.call("panel_transform", index, 0.0)
@@ -369,16 +477,26 @@ func _open_door_index_near(at: Vector3, reach: float) -> int:
 	var doors: Object = map.get("doors") if map != null else null
 	if doors == null:
 		return -1
+	var table := _doors_table(doors)
+	if table == null:
+		return _open_door_index_near_script(doors, at, reach)
+	var index := int(table.call(&"open_near", at, reach, int(game.get("_tick"))))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call an ask)
+	return _walk_verified("_open_door_index_near", at, index, _open_door_index_near_script(doors, at, reach)) if walk_verify else index
+
+
+## [method _open_door_index_near] in script.
+func _open_door_index_near_script(doors: Object, at: Vector3, reach: float) -> int:
 	var best := -1
 	var nearest := reach
-	var tick := int(game.get("_tick"))
-	for index in range(int(doors.call("count"))):
-		var f: float = doors.call("fraction", index, tick)
+	var tick := int(game.get("_tick"))  # perf-lint: allow dynamic_call (the script fallback)
+	var specs: Array[Dictionary] = doors.get("doors")  # perf-lint: allow dynamic_call (the doors' own table, read by name)
+	for index in range(specs.size()):
+		var f: float = doors.call("fraction", index, tick)  # perf-lint: allow dynamic_call (the script fallback)
 		if f < 0.1:
 			continue
-		if not _door_on_level((doors.get("doors") as Array)[index]["spec"], at):
+		if not _door_on_level(specs[index]["spec"], at):
 			continue
-		var ends: PackedVector3Array = doors.call("panel_ends", index, f)
+		var ends: PackedVector3Array = doors.call("panel_ends", index, f)  # perf-lint: allow dynamic_call (the script fallback)
 		var p := Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), Vector2(ends[0].x, ends[0].z), Vector2(ends[1].x, ends[1].z))
 		var d := p.distance_to(Vector2(at.x, at.z))
 		if d < nearest:
