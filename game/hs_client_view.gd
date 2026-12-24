@@ -136,6 +136,10 @@ func spectate_step(direction: int) -> void:
 		chat.notice(moved.error.message)
 
 
+## Everybody's figure of one frame, posed in one native call at the end of [method present_frame].
+static var _figures := GSHumanoidFigureBatch.new()
+
+
 ## Everything a frame draws that a tick does not: the netcode's interpolation, every player in
 ## their side's colour, then every beacon. Returns how many are shown. Static so the net suite
 ## drives this and not a copy. [param first_person] hides [param own]'s body.
@@ -176,11 +180,12 @@ static func present_frame(
 		var colour := p_game.side_colour(p_game.team_of(key))
 		var hidden := (mine and first_person) or body == watched
 
-		if body.present_body(hidden, at, colour):
+		if body.present_body(hidden, at, colour, _figures):
 			shown += 1
 
 		var _pinged := body.present_beacon(delta, at, mine and first_person, period)
 
+	var _posed := _figures.flush()
 	return shown
 
 
