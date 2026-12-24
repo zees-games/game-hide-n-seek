@@ -5,5 +5,21 @@
 	"bots": 6,
 	"server_scene": "res://scenes/hs_server.tscn",
 	"module": "res://game/hs_module.gd",
-	"max_players": 24
+	"max_players": 24,
+	"maps": [
+		{"id": "hs_practice", "name": "Practice House", "detail": "Two rooms and a garden."}
+	],
+	"options": [
+		{"key": "bot_difficulty", "label": "Bot difficulty", "type": "choice", "default": "medium", "choices": [{"value": "easy", "label": "Easy"}, {"value": "medium", "label": "Medium"}, {"value": "hard", "label": "Hard"}, {"value": "nightmare", "label": "Nightmare"}]},
+		{"key": "hs_hide_seconds", "label": "Hiding time (seconds)", "type": "int", "default": 40, "min": 0, "max": 180, "step": 1},
+		{"key": "hs_round_seconds", "label": "Round length (seconds)", "type": "int", "default": 240, "min": 30, "max": 1800, "step": 5},
+		{"key": "hs_warmup_seconds", "label": "Warmup (seconds)", "type": "int", "default": 8, "min": 0, "max": 300, "step": 1},
+		{"key": "hs_rounds_per_map", "label": "Rounds per map", "type": "int", "default": 4, "min": 1, "max": 50, "step": 1},
+		{"key": "hs_players_per_seeker", "label": "Players per seeker", "type": "float", "default": 8, "min": 1, "max": 64, "step": 0.5},
+		{"key": "hs_max_seekers", "label": "Most seekers", "type": "int", "default": 3, "min": 1, "max": 255, "step": 1},
+		{"key": "hs_seeker_pick", "label": "Seekers are picked", "type": "choice", "default": "3", "choices": [{"value": "0", "label": "At random"}, {"value": "1", "label": "In turn"}, {"value": "2", "label": "By swapping sides"}, {"value": "3", "label": "First one caught"}]},
+		{"key": "hs_catch_mode", "label": "A hider is caught by", "type": "choice", "default": "0", "choices": [{"value": "0", "label": "Touch"}, {"value": "1", "label": "Sight"}, {"value": "2", "label": "Touch or sight"}]},
+		{"key": "hs_caught_become_seekers", "label": "Caught hiders become seekers", "type": "bool", "default": true},
+		{"key": "hs_timeout_winner", "label": "When time runs out", "type": "choice", "default": "1", "choices": [{"value": "0", "label": "Draw"}, {"value": "1", "label": "Hiders win"}, {"value": "2", "label": "Seekers win"}]}
+	]
 }
