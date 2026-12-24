@@ -218,7 +218,11 @@ func start() -> void:
 	# builds the bridge after), and a map built before it is a map no client is ever sent.
 	var id := StringName(str(map_doc.get("id", "")))
 
-	if not _start_map_ready() and not map_doc.is_empty() and catalogue != null and catalogue.playable(config.map_ids).has(id):
+	# The map the start menu asked for stays, even one the rotation leaves out (the practice map).
+	var kept := catalogue != null and (catalogue.playable(config.map_ids).has(id) \
+			or id == asked_start_map() and catalogue.holds(id))
+
+	if not _start_map_ready() and not map_doc.is_empty() and kept:
 		var _rebuilt := build_map(map_doc)
 		_place_everybody()
 	else:
