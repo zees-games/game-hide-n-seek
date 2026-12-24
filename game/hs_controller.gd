@@ -25,10 +25,33 @@ signal bounced(index: int)
 var launcher: Callable = Callable()
 
 
+## For gs-player-controller's roster walk (its API 79). A walked tick may only call [method _on_pre_simulate] when it leaves
+## the state alone, so HsPlayer asks [method is_thrown] first and a tick with a throw is an ordinary one.
+const WALK_HOOKS := true
+
+## The tick [method is_thrown] found no toy to throw this person on, so [method _on_pre_simulate] need not look again.
+var _unthrown_tick: int = -1
+
+
+## Whether a toy throws this person on [param tick], asked before it: the state must not change in between.
+# hot-script: asks gs-props once a tick whether a toy throws them
+func is_thrown(tick: int) -> bool:
+	if not launcher.is_valid() or state.mode != GSFpsState.Mode.GROUND:
+		return false
+	var thrown: Dictionary = launcher.call(state.position, state.velocity)  # perf-lint: allow all the hook's own look, made here instead
+	if not thrown.is_empty():
+		return true
+	_unthrown_tick = tick
+	return false
+
+
 ## The trampolines and pads, before the move: a pure function of where the toys stand, on
 ## every end that simulates this person, so a predicting client is thrown on the very tick the
 ## server throws it. AIR at once, as a jump leaves the ground, or the motor snaps them back.
-func _on_pre_simulate(_tick: int, _delta: float) -> void:
+func _on_pre_simulate(tick: int, _delta: float) -> void:
+	if tick == _unthrown_tick:
+		_unthrown_tick = -1
+		return
 	if not launcher.is_valid() or state.mode != GSFpsState.Mode.GROUND:
 		return
 	var thrown: Dictionary = launcher.call(state.position, state.velocity)

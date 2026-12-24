@@ -17,3 +17,5 @@
 # auto_bunny_hop: false
 #  [0.0..200.0]
 # air_accelerate: 20.0
+# The server's movement ticks run in gs-sim; off is each controller's own tick.
+# native_player_walk: true

@@ -22,6 +22,12 @@ const BODY_STEP := 0.4
 ## so it rides in every input packet with the movement and needs no field of its own.
 const USE_BUTTON := GSFpsCommand.BUTTON_USER_0
 
+const ROSTER_WALK := "res://addons/gs_player_controller/fp/nodes/gs_fps_roster_walk.gd"
+
+## gs-player-controller's roster walk (its API 79), one for all players. Null on an older addon.
+static var walk: RefCounted = null
+static var _walk_looked := false
+
 @export var player_id: StringName = &"local"
 @export var display_name: String = "Player"
 @export var samples_input: bool = false
@@ -176,8 +182,23 @@ func simulate(tick: int, delta: float) -> void:
 		controller.apply_command(
 			sampler.sample(delta) if gate == null or gate.is_open() else GSFpsCommand.new())
 
-	controller.simulate_tick(tick, delta)
+	_tick_controller(tick, delta)
 	global_position = controller.state.position
+
+
+## The controller's tick: through the roster walk while `native_player_walk` is on, or its own. Its own too on a tick a toy
+## throws them, and always for a controller script that extends this game's, whose hooks may do anything.
+# hot-script: hands the tick to the roster walk, whose motor is GSSimServerTick
+func _tick_controller(tick: int, delta: float) -> void:
+	var walking: bool = config != null and config.native_player_walk and controller.get_script() == HsController
+	if walking and not _walk_looked:
+		_walk_looked = true
+		if ResourceLoader.exists(ROSTER_WALK):
+			walk = (load(ROSTER_WALK) as GDScript).new()
+	if walk == null or not walking or controller.is_thrown(tick):
+		controller.simulate_tick(tick, delta)
+		return
+	var _walked: bool = walk.call(&"tick", controller, tick, delta)  # perf-lint: allow dynamic_call an addon script older pins lack
 
 
 func delta_for_tick() -> float:

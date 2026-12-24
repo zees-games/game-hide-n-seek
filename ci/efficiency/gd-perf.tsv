@@ -255,7 +255,6 @@ game/hs_game.gd::_resolve_stomps::alloc	2
 game/hs_game.gd::_step::dynamic_call	1
 game/hs_game.gd::describe::untyped_array	1
 game/hs_game.gd::remove_player::dynamic_call	1
-game/hs_game.gd::solo_map_dirs::dynamic_call	2
 game/hs_game_base.gd::<members>::untyped_array	1
 game/hs_game_play.gd::_advance_catching::alloc	1
 game/hs_game_play.gd::_advance_flashlights::dynamic_call	1
