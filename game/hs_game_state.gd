@@ -46,7 +46,7 @@ var sides: Dictionary = {}
 var start_map_id: StringName = asked_start_map()
 
 ## What the start menu's player set by hand, over what a map asks for.
-var start_changes: Dictionary = asked_changes()
+var start_changes: Dictionary[String, bool] = asked_changes()
 
 ## The map the next round plays, set by the players' vote or an operator, used once.
 var next_map_id: StringName = &""
@@ -301,7 +301,7 @@ func change_map_now(id: StringName) -> GSResult:
 
 ## True while the start menu's choice waits to be laid out and can be.
 func _start_map_ready() -> bool:
-	return start_map_id != &"" and catalogue != null and catalogue.playable(config.map_ids).has(start_map_id)
+	return start_map_id != &"" and catalogue != null and catalogue.holds(start_map_id)
 
 
 func _lay_out_map() -> void:
@@ -317,7 +317,7 @@ func _lay_out_map() -> void:
 	if next_map_id != &"":
 		start_map_id = &""
 
-	if next_map_id != &"" and catalogue.playable(config.map_ids).has(next_map_id):
+	if next_map_id != &"" and catalogue.holds(next_map_id):
 		doc = catalogue.maps[next_map_id]
 
 	next_map_id = &""
@@ -428,8 +428,8 @@ const MAP_TUNING := {
 
 
 ## What the map asks for under [param key]: its file's value, else [constant MAP_TUNING]'s, else 0.
-func _map_ask(key: String) -> float:
-	if start_changes.has("hs_" + key):
+func _map_ask(key: String, cvar: String) -> float:
+	if start_changes.has(cvar):
 		return 0.0
 	var own := float(map_doc.get(key, 0.0))
 	if own > 0.0:
@@ -442,7 +442,7 @@ func _map_ask(key: String) -> float:
 ## `players_per_seeker` when it asks for more (a three-storey building is more than one seeker
 ## clears in a round); a map can only ask for more seekers than the rule gives, never fewer.
 func seekers_for(players: int) -> int:
-	var asked := _map_ask("players_per_seeker")
+	var asked := _map_ask("players_per_seeker", "hs_players_per_seeker")
 	if asked > 0.0 and asked < config.players_per_seeker:
 		return GSTeamRotation.count_for(players, asked, config.min_seekers, config.max_seekers)
 	return config.seekers_for(players)
@@ -450,7 +450,7 @@ func seekers_for(players: int) -> int:
 
 ## How long the seekers get to seek: the map's, under the server's ceiling.
 func round_limit() -> float:
-	var asked := _map_ask("round_seconds")
+	var asked := _map_ask("round_seconds", "hs_round_seconds")
 	return minf(asked, config.round_seconds) if asked > 0.0 else config.round_seconds
 
 
@@ -604,6 +604,9 @@ static func asked_start_map() -> StringName:
 
 
 ## The options the player changed in the start menu (a set of cvar names): a map's own value gives way to these.
-static func asked_changes() -> Dictionary:
+static func asked_changes() -> Dictionary[String, bool]:
 	var path := "res://addons/gs_game/runtime/gs_game_start_options.gd"
-	return load(path).changed() if ResourceLoader.exists(path) else {}
+	var out: Dictionary[String, bool]
+	if ResourceLoader.exists(path):
+		out.assign(load(path).changed_keys())
+	return out

@@ -262,6 +262,13 @@ func _rebuild_order() -> void:
 	_next = 0
 
 
+## True when this session has [param id], the built-in practice one included: [method playable] leaves that out once there
+## are others, but a player who asked to start on it gets it.
+func holds(id: StringName) -> bool:
+	sync_content()
+	return maps.has(id)
+
+
 ## The ids a server may draw from, after [param allowed] (empty is all). The built-in practice
 ## map drops out once there is anything else.
 func playable(allowed: PackedStringArray) -> Array[StringName]:
