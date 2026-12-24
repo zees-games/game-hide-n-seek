@@ -210,6 +210,7 @@ func sides_are_playable() -> bool:
 	return players.size() >= 2
 
 
+# hot-script: runs once, when the match starts
 func start() -> void:
 	if not authoritative:
 		return
@@ -304,10 +305,12 @@ func change_map_now(id: StringName) -> GSResult:
 
 
 ## True while the start menu's choice waits to be laid out and can be.
+# hot-script: runs when a map is laid out, not per tick
 func _start_map_ready() -> bool:
 	return start_map_id != &"" and catalogue != null and catalogue.holds(start_map_id)
 
 
+# hot-script: runs when a map is laid out, not per tick
 func _lay_out_map() -> void:
 	if catalogue == null:
 		return
@@ -432,6 +435,7 @@ const MAP_TUNING := {
 
 
 ## What the map asks for under [param key]: its file's value, else [constant MAP_TUNING]'s, else 0.
+# hot-script: a few dictionary reads, no loop to move
 func _map_ask(key: String, cvar: String) -> float:
 	if start_changes.has(cvar):
 		return 0.0
@@ -602,12 +606,14 @@ func seconds_left() -> float:
 
 ## The map this session was asked to open on (the start menu, a "Play map" link), or empty. By path:
 ## a GameSpice Game without the reader asks for none.
+# hot-script: read when a session opens, never per tick
 static func asked_start_map() -> StringName:
 	var path := "res://addons/gs_game/runtime/gs_game_start_options.gd"
 	return load(path).start_map() if ResourceLoader.exists(path) else &""
 
 
 ## The options the player changed in the start menu (a set of cvar names): a map's own value gives way to these.
+# hot-script: read when a session opens, never per tick
 static func asked_changes() -> Dictionary[String, bool]:
 	var path := "res://addons/gs_game/runtime/gs_game_start_options.gd"
 	var out: Dictionary[String, bool]
