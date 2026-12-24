@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="Hide and Seek"
+config/project_settings_override="user://window.cfg"
 config/description="Hide and seek. One or two seekers count blindfolded while everybody else hides; then every hider they catch, by a touch, joins them. Hiders win if anybody is still hidden when the clock runs out."
 run/main_scene="res://game/hs.tscn"
 run/main_scene.template="res://addons/gs_menu/launch/gs_native_start.tscn"
@@ -43,6 +44,7 @@ texture={
 
 [rendering]
 
+environment/defaults/default_clear_color=Color(0.051, 0.0588, 0.0784, 1)
 textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
