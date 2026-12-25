@@ -253,10 +253,11 @@ static func _make_disc_style(colour: Color) -> StyleBoxFlat:
 func _draw_disc(side: int) -> void:
 	var shown := player != null and player.is_alive() and not player.watching and side != 0
 	_disc.visible = shown
-	_as.text = ""
-	_lock.text = ""
 
+	# Assigned once each: a Label reshapes its text on every change, so clearing first costs that every frame.
 	if not shown:
+		_as.text = ""
+		_lock.text = ""
 		return
 
 	var colour := game.side_colour(side)
@@ -307,9 +308,9 @@ func _draw_meter(side: int) -> void:
 		and game.phase == HsGame.Phase.SEEK and game.config.show_taunt_meter and player.taunt_meter > 0.02
 	_meter_back.visible = shown
 	_meter_fill.visible = shown
-	_meter_label.text = ""
 
 	if not shown:
+		_meter_label.text = ""
 		return
 
 	_meter_fill.offset_right = 112.0 + 200.0 * clampf(player.taunt_meter, 0.0, 1.0)
@@ -323,9 +324,9 @@ func _draw_seen(side: int) -> void:
 		and game.phase == HsGame.Phase.SEEK and game.config.catches_by_sight() and player.sight_meter > 0.01
 	_seen_back.visible = shown
 	_seen_fill.visible = shown
-	_seen_label.text = ""
 
 	if not shown:
+		_seen_label.text = ""
 		return
 
 	_seen_fill.offset_right = -120.0 + 240.0 * clampf(player.sight_meter, 0.0, 1.0)

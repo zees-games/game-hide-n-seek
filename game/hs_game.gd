@@ -498,7 +498,7 @@ func tick_once(tick: int) -> void:
 ## After everybody moved: a player who came down onto another's head hurts them (cvars `sv_stomp*`, off by
 ## default), and bounces. Server-side; a client sees the health arrive.
 func _resolve_stomps() -> void:
-	if not authoritative or not stomp.rules.enabled or combat == null or phase == Phase.IDLE:
+	if _pre_vy.is_empty() or not authoritative or not stomp.rules.enabled or combat == null or phase == Phase.IDLE:
 		return
 
 	var hulls := _stomp_hulls
@@ -551,7 +551,10 @@ func _step(delta: float) -> void:
 		var player: HsPlayer = players[id]
 
 		if player.is_alive() and not player.watching:
-			_pre_vy[id] = player.controller.state.velocity.y
+			# Only a fall that can stomp is kept: nothing to resolve (and no hull list) on other ticks.
+			if stomp.rules.enabled and -player.controller.state.velocity.y >= stomp.rules.min_speed:
+				_pre_vy[id] = player.controller.state.velocity.y
+
 			step_against_view(id, _tick, player.simulate.bind(_tick, delta))
 
 	_resolve_stomps()
@@ -570,10 +573,8 @@ func _step(delta: float) -> void:
 	if spectate != null:
 		spectate.advance(_tick)
 
-	if not sides_are_playable() and phase == Phase.IDLE:
-		return
-
-	match_node.tick(_tick)
+	if sides_are_playable() or phase != Phase.IDLE:
+		match_node.tick(_tick)
 
 
 
