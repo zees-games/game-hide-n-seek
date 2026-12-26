@@ -112,21 +112,21 @@ func _live_rounds() -> void:
 	print("live rounds on %s: the script beside every step and every door ask" % ", ".join(MAPS))
 	HsBots.walk_verify = true
 	HsDoors.reach_verify = true
-	HsBots.walk_checked = 0
+	HsBots.step_checked = 0
 	HsBots.walk_mismatches = 0
 	HsDoors.reach_checked = 0
 	HsDoors.reach_mismatches = 0
 	for map_id: String in MAPS:
 		await _play(await _new_game(map_id), LIVE_SECONDS)
-	var shared := HsBots.walk_checked
+	var shared := HsBots.step_checked
 	HsBots.native_sight = false
 	await _play(await _new_game(MAPS[0]), LIVE_SECONDS)
 	HsBots.native_sight = true
 	HsBots.walk_verify = false
 	HsDoors.reach_verify = false
-	print("  %d native steps (%d with the sight off), %d native door asks" % [HsBots.walk_checked, HsBots.walk_checked - shared, HsDoors.reach_checked])
+	print("  %d native steps (%d with the sight off), %d native door asks" % [HsBots.step_checked, HsBots.step_checked - shared, HsDoors.reach_checked])
 	_check(shared > 1000, "the bots stepped natively on the sight's table", "%d" % shared)
-	_check(HsBots.walk_checked - shared > 1000, "and on their own with the sight off", "%d" % (HsBots.walk_checked - shared))
+	_check(HsBots.step_checked - shared > 1000, "and on their own with the sight off", "%d" % (HsBots.step_checked - shared))
 	_check(HsBots.walk_mismatches == 0, "no step differed", "%d differed" % HsBots.walk_mismatches)
 	_check(HsDoors.reach_checked > 100, "the bots asked for doors natively", "%d" % HsDoors.reach_checked)
 	_check(HsDoors.reach_mismatches == 0, "no door ask differed", "%d differed" % HsDoors.reach_mismatches)
@@ -149,10 +149,10 @@ func _script_only() -> void:
 	var own := StubbornBots.new(game)
 	game.bots = own
 	HsBots.walk_verify = true
-	HsBots.walk_checked = 0
+	HsBots.step_checked = 0
 	await _play(game, 12.0, false)
 	HsBots.walk_verify = false
-	_check(own.asked > 100 and HsBots.walk_checked == 0, "an overridden step is asked, the native one is not", "%d, %d" % [own.asked, HsBots.walk_checked])
+	_check(own.asked > 100 and HsBots.step_checked == 0, "an overridden step is asked, the native one is not", "%d, %d" % [own.asked, HsBots.step_checked])
 	_drop(game)
 
 

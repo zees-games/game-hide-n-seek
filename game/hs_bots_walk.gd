@@ -10,6 +10,8 @@ static var native_walk: bool = true
 ## Ask the script beside every native step, count and log every difference, and keep the script's.
 static var walk_verify := OS.get_environment("HS_WALK_VERIFY") == "1"
 static var walk_checked := 0
+## Steps checked under [member walk_verify]; [member walk_checked] counts the other walk asks.
+static var step_checked := 0
 static var walk_mismatches := 0
 
 ## What a subclass may define again and still be asked: these keep the corners, or the door searches, in script.
@@ -329,7 +331,7 @@ func _step_round_people(player: HsPlayer, command: GSFpsCommand, players: Dictio
 		return
 	var stepped: Vector2 = _walk_table.call(&"step", slot, command.move, command.yaw)  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a bot)
 	if walk_verify:
-		walk_checked += 1
+		step_checked += 1
 		_step_round_people_script(player, command, players)
 		if command.move != stepped:
 			walk_mismatches += 1
