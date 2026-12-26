@@ -1,0 +1,26 @@
+{
+	"default": "alpha",
+	"maps": {
+		"deco_mansion": "alpha",
+		"functionalist_night": "alpha",
+		"gm_villa": "alpha",
+		"hs_apartment": "alpha",
+		"hs_apartments": "alpha",
+		"hs_camp": "alpha",
+		"hs_castle": "alpha",
+		"hs_frontyard": "alpha",
+		"hs_hotel": "alpha",
+		"hs_mall": "alpha",
+		"hs_manor": "alpha",
+		"hs_mountainresort": "alpha",
+		"hs_museum": "alpha",
+		"hs_park": "alpha",
+		"hs_practice": "beta",
+		"hs_restaurant": "alpha",
+		"hs_school": "alpha",
+		"hs_ship": "alpha",
+		"hs_village": "alpha",
+		"hs_warehouse": "alpha",
+		"sunken_resort": "alpha"
+	}
+}
