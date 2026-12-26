@@ -120,6 +120,7 @@ func setup() -> GSResult:
 	if not ready_now.ok:
 		return ready_now
 	setup_footsteps(&"concrete")
+	steps.default_gear = &"light"
 	setup_beds(&"amb_outdoor")
 	setup_moods(HsAmbience.DEFAULT_MOOD, HsAmbience.make_rules(), &"amb_outdoor")
 	ambient.prefix_moods = HsAmbience.PREFIX_MOODS

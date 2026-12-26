@@ -236,11 +236,13 @@ func _on_roster_changed(session_id: int) -> void:
 		_adopt(game.players.get(HsNetBridge.player_key(session_id)))
 
 
-func _adopt(candidate: HsPlayer) -> void:
+func _adopt(candidate: HsPlayer) -> void:  # hot-script: wiring once per adopted player, not per tick
 	if candidate == null or player == candidate:
 		return
 
 	player = candidate
+	if audio != null and audio.steps != null:
+		audio.steps.local_body = player
 	gate.freeze(player)
 	_build_camera()
 
