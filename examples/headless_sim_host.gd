@@ -3,10 +3,8 @@ extends GSGameCheckSuite
 const HsClient := preload("../game/hs_client.gd")
 const HsSimHost := preload("../game/hs_sim_host.gd")
 
-## The server tick off the main thread: the switch's rules (on for the launched game, `--sim_host 0` off, never on a shell
-## linked to a server), then a real solo client launched as the current scene with nothing forced, as the menu starts it:
-## the server process boots, the client joins it over loopback, its player and stand-ins arrive from the server, and the
-## process ends with the client. Fails when a launched solo game ticks its server in the client process.
+## The server tick off the main thread: the switch's rules, then a real solo client launched as the menu starts it.
+## Fails when a launched solo game ticks its server in the client process.
 
 const SECTIONS := 2
 const CHECKS := 18

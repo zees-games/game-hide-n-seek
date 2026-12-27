@@ -359,16 +359,13 @@ func _on_config_field(key: String, _value: Variant, _source: String) -> void:
 
 
 ## gs-workbench over the config and the block rules: the F9 panel off a dedicated server, the HTTP page only with `workbench.enabled` in cfg/server.yml. Edits are admitted for gs-auth tickets of the listed admins.
-# hot-script: launch time only, builds the workbench
 func _start_workbench(world: HsGame) -> void:
 	workbench = GSGameWorkbench.new()
 	workbench.name = "Workbench"
 	HsSimHost.configure_child_workbench(workbench)
 	workbench.dedicated = DisplayServer.get_name() == "headless"
 	workbench.listen_host_fn = func() -> bool: return DisplayServer.get_name() != "headless"
-	var admin_permit := Callable()
-	if server != null and server.admins != null:
-		admin_permit = server.admins.uid_has_permission
+	var admin_permit: Callable = server.admins.uid_has_permission if server != null and server.admins != null else Callable()
 	workbench.restart_round_fn = func(_args: Variant) -> GSResult:
 		world.start()
 		return GSResult.success("round restarted")
