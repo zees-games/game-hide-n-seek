@@ -64,6 +64,11 @@ func _sight_native() -> Object:
 	return _sight_table
 
 
+# hot-script: one flag a bot
+func _head_ray() -> Object:
+	return _sight_ray if _sight_ready and native_sight else null
+
+
 ## Writes the tick's bodies, in the players' order, before the bots are driven. Nothing a bot does in [method drive]
 ## moves a body but [method _sight_stale]'s callers.
 func _sight_bind(players: Dictionary) -> void:

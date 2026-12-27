@@ -6,7 +6,7 @@ extends "headless_run_client.gd"
 
 const SECTIONS := 28
 
-const CHECKS := 171
+const CHECKS := 172
 
 
 func _ready() -> void:
@@ -46,6 +46,8 @@ func _run() -> void:
 	await _test_the_map_menu()
 	await _test_wheel_jump()
 	await _test_spectate_tap()
+
+	_test_roster_rows_ran()
 
 	for world in _worlds.duplicate():
 		await _dispose(world)
@@ -257,3 +259,12 @@ func _toys_ride(game: HsGame, hider: HsPlayer) -> void:
 		"%.0f degrees in a second" % rad_to_deg(turned))
 	_check(absf(out - Vector2(before.x, before.z).length()) < 0.25, "and leaves them as far out as they stood",
 		"%.2f m from the hub, from %.2f" % [out, Vector2(before.x, before.z).length()])
+
+
+## Every match above ticked through the native roster rows, not the script's own loop, where gs-sim has them.
+func _test_roster_rows_ran() -> void:
+	var path := "res://addons/gs_player_controller/fp/nodes/gs_fps_roster_rows.gd"
+
+	var native := ClassDB.class_exists(&"GSSimRosterLanes") and ResourceLoader.exists(path)
+	var rows: int = (load(path) as GDScript).get(&"native_rows") if native else 0
+	_check(not native or rows > 0, "the players' walk ran in GSSimRosterLanes where it exists (%d rows)" % rows)

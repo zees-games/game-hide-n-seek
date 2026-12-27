@@ -352,8 +352,40 @@ func _detour_step(player: HsPlayer, state: Dictionary, at: Vector3, corner: Vect
 	return [false, corner]
 
 
+## Bits of [method GSSimBotWalk.hop_and_duck].
+const HOP_JUMP := 1
+const HOP_CROUCH := 2
+## -1 unasked: whether this gs-sim has the call and no subclass keeps a head-room ray of its own.
+var _hop_native := -1
+
+
+## The bound ray a bot sees furniture with this tick (hs_bots_sight.gd), null while the script's ray answers.
+# hot-script: a getter the sight layer overrides
+func _head_ray() -> Object:
+	return null
+
+
+# hot-script: once an instance, then one flag
+func _hop_batched() -> bool:
+	if _hop_native < 0:
+		_hop_native = int(_corner_walker.has_method(&"hop_and_duck")  # perf-lint: allow dynamic_call once a match
+				and not HsNative.overridden(self, "hs_bots.gd", ["_los"], "bot hop rays")  # perf-lint: allow alloc once a match
+				and not HsNative.overridden(game, "hs_game_state.gd", ["_clear_between"], "bot hop rays"))  # perf-lint: allow alloc once a match
+	return _hop_native == 1
+
+
 ## Hops at a jump-up link's foot and crouches under a low ceiling ahead.
+# hot-script: the ray and the jump links are GSSimBotWalk.hop_and_duck; the loop below only where it cannot answer
 func _hop_and_duck(command: GSFpsCommand, at: Vector3, corner: Vector3, dir: Vector3, player: HsPlayer) -> void:
+	var ray := _head_ray()
+	if ray != null and _corner_ready and _hop_batched():
+		var bits: int = _corner_walker.call(&"hop_and_duck", ray, _jump_feet, at, corner, dir, HsPlayer.BODY_HEIGHT, player.controller.state.is_grounded())  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a bot
+		if bits & HOP_JUMP != 0:
+			command.set_button(GSFpsCommand.BUTTON_JUMP, true)
+		if bits & HOP_CROUCH != 0:
+			command.set_button(GSFpsCommand.BUTTON_CROUCH, true)
+		return
+
 	# A jump-up link (the annotator found a ledge within a body's jump): hop at its foot.
 	if corner.y - at.y > HsPlayer.BODY_STEP + 0.05 and player.controller.state.is_grounded():
 		for foot in _jump_feet:

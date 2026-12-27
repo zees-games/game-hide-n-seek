@@ -4,6 +4,10 @@ extends "hs_game_play.gd"
 ## A round is hiding and then seeking: one or two players are drawn as seekers, the hiders hide for [member HsConfig.hide_seconds] while the seekers are held blindfolded, then seekers catch hiders (a touch, or watching them, as the server decides) and each caught hider seeks where they stand. The round, sides and scoreboard are gs-match's (via [HsRules]); seeker rotation, taunts and health are gs-team's, gs-props' and gs-combat's.
 ## A catch is measured by the server between two bodies it simulates: a client cannot say "I touched them" (see [method _advance_catching]).
 
+const HsRows := preload("hs_rows.gd")
+
+## The players' movement in one native loop.
+var _rows := HsRows.new(self)
 
 
 func ensure_runtime() -> GSProfileRuntime:
@@ -403,6 +407,7 @@ func add_player(
 	health.died.connect(func(damage: GSDamage) -> void: _on_player_died(player, damage))
 
 	players[player_id] = player
+	_rows.reseat()
 	sides[player_id] = side
 
 	# The trampolines and pads: in the movement, so a predicting client is thrown on the tick
@@ -437,6 +442,7 @@ func place_one(player: HsPlayer) -> void:
 		spectate.spawned(String(player.player_id))
 
 
+# hot-script: a leave, not a tick
 func remove_player(player_id: StringName) -> void:
 	if not players.has(player_id):
 		return
@@ -451,6 +457,7 @@ func remove_player(player_id: StringName) -> void:
 		match_node.remove_player(String(player_id))
 
 	players.erase(player_id)
+	_rows.reseat()
 	sides.erase(player_id)
 	bots.forget(player_id)
 	_to_respawn.erase(player_id)
@@ -497,6 +504,7 @@ func tick_once(tick: int) -> void:
 
 ## After everybody moved: a player who came down onto another's head hurts them (cvars `sv_stomp*`, off by
 ## default), and bounces. Server-side; a client sees the health arrive.
+# hot-script: damage rules on a tick with a fall; GSSimStompPairs finds who is near
 func _resolve_stomps() -> void:
 	if _pre_vy.is_empty() or not authoritative or not stomp.rules.enabled or combat == null or phase == Phase.IDLE:
 		return
@@ -511,6 +519,8 @@ func _resolve_stomps() -> void:
 			hulls.append({"id": other.entity_id, "feet": other.controller.state.position,
 				"height": other.hull_height(), "radius": other.controller.tunables.radius, "team": -1})
 
+	var near := _rows.stomp_near(hulls, _pre_vy)
+
 	for id: StringName in _pre_vy:
 		var player: HsPlayer = players[id]
 
@@ -519,7 +529,7 @@ func _resolve_stomps() -> void:
 
 		var state: GSFpsState = player.controller.state
 		var victim_id := stomp.find(player.entity_id, state.position, player.controller.tunables.radius,
-			-float(_pre_vy[id]), -1, hulls, _tick, tick_rate)
+			-float(_pre_vy[id]), -1, near.get(id, hulls), _tick, tick_rate)
 
 		if victim_id == 0:
 			continue
@@ -546,17 +556,7 @@ func _step(delta: float) -> void:
 	_advance_doors()
 
 	_pre_vy.clear()
-
-	for id: StringName in players:
-		var player: HsPlayer = players[id]
-
-		if player.is_alive() and not player.watching:
-			# Only a fall that can stomp is kept: nothing to resolve (and no hull list) on other ticks.
-			if stomp.rules.enabled and -player.controller.state.velocity.y >= stomp.rules.min_speed:
-				_pre_vy[id] = player.controller.state.velocity.y
-
-			step_against_view(id, _tick, player.simulate.bind(_tick, delta))
-
+	_move_players(delta)
 	_resolve_stomps()
 
 	_advance_toys(delta)
@@ -597,6 +597,24 @@ func describe() -> Dictionary:
 		"maps": catalogue.maps.size() if catalogue != null else 0,
 		"phase_id": phase,
 	}
+
+
+## Everybody alive and in play moves: one native loop (hs_rows.gd), or each in turn here.
+# hot-script: the loop below runs only where the native rows cannot (an older addon or gs-sim, a subclass's own step)
+func _move_players(delta: float) -> void:
+	if _rows.ready(players):
+		_rows.tick(_tick, delta, _pre_vy)
+		return
+
+	for id: StringName in players:
+		var player: HsPlayer = players[id]
+
+		if player.is_alive() and not player.watching:
+			# Only a fall that can stomp is kept: nothing to resolve (and no hull list) on other ticks.
+			if stomp.rules.enabled and -player.controller.state.velocity.y >= stomp.rules.min_speed:
+				_pre_vy[id] = player.controller.state.velocity.y
+
+			step_against_view(id, _tick, player.simulate.bind(_tick, delta))  # perf-lint: allow dynamic_call the script loop, moved from _step
 
 
 func describe_lines() -> PackedStringArray:

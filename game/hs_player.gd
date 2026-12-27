@@ -172,9 +172,16 @@ static func register_actions(p_sampler: GSFpsSampler = null) -> void:
 
 ## One simulated tick. On the server and offline; a client predicts through its behaviour.
 func simulate(tick: int, delta: float) -> void:
+	if before_tick(delta):
+		move_tick(tick, delta)
+
+
+## The tick's first half: the local player's command. False when the body does not move this tick.
+# hot-script: one player's command and overrides; the movement is GSSimRosterLanes
+func before_tick(delta: float) -> bool:
 	# The world calls this by name, so a body the load gate froze is skipped here.
 	if is_inside_tree() and not can_process():
-		return
+		return false
 
 	if sampler != null:
 		# Settling under the cover runs the body with its input off (falls, lands, no keys).
@@ -182,6 +189,12 @@ func simulate(tick: int, delta: float) -> void:
 		controller.apply_command(
 			sampler.sample(delta) if gate == null or gate.is_open() else GSFpsCommand.new())
 
+	return true
+
+
+## The tick's second half: the movement, and the body on its feet.
+# hot-script: a toy throw's or an older library's tick of one player
+func move_tick(tick: int, delta: float) -> void:
 	_tick_controller(tick, delta)
 	global_position = controller.state.position
 
