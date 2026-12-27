@@ -11,6 +11,7 @@ extends "hs_module_cmds.gd"
 ## points it at a directory of its own.
 static var punishments_file: String = ""
 
+const HsSimHost := preload("hs_sim_host.gd")
 const HsSpawnEdit := preload("hs_spawn_edit.gd")
 const HsBotsSight := preload("hs_bots_sight.gd")
 ## gs-game's runtime switches to the script path, and the API level whose `register_one` binds a game's own row.
@@ -361,6 +362,8 @@ func _on_config_field(key: String, _value: Variant, _source: String) -> void:
 func _start_workbench(world: HsGame) -> void:
 	workbench = GSGameWorkbench.new()
 	workbench.name = "Workbench"
+	if HsSimHost.is_server_child():
+		HsSimHost.configure_child_workbench(workbench)
 	workbench.dedicated = DisplayServer.get_name() == "headless"
 	workbench.listen_host_fn = func() -> bool: return DisplayServer.get_name() != "headless"
 	var admin_permit := Callable()

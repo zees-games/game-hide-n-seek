@@ -1,6 +1,7 @@
 extends Node
 ## The constants, state and Tab board of [HsClient] (its base layer, split off for size); never used on its own.
 
+const HsSimHost := preload("hs_sim_host.gd")
 const HsAudio := preload("hs_audio.gd")
 const HsBindings := preload("hs_bindings.gd")
 const HsFigure := preload("hs_figure.gd")
@@ -37,6 +38,8 @@ var gate: GSLoadGate = null
 ## gs-game's client platform: the cover, settings and menu, console, HUD theme, Tab, M, the
 ## pointer and the input block. See [GSGameClient].
 var platform: GSGameClient = null
+## The solo server process, null when this client is its own authority or on a server.
+var _sim_host: HsSimHost = null
 var hud: HsHud = null
 var board: GSMenuScoreboard = null
 var chat: GSGameChatClient = null

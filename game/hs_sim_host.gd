@@ -1,0 +1,29 @@
+extends GSGameSimHost
+## Solo's server tick in a second process: what it is started with.
+
+const ANCHOR := "HsSimServer"
+
+
+# hot-script: launch time only, names the child script (beside this one, mounted or not)
+func _server_script() -> String:
+	return (get_script() as Script).resource_path.get_base_dir().path_join("hs_sim_server.gd")
+
+
+# hot-script: launch time only, names the anchor node
+func _anchor_name() -> String:
+	return ANCHOR
+
+
+# hot-script: launch time only, child process arguments
+func _child_engine_args() -> PackedStringArray:
+	return GSProfilerCompanion.child_args()  # -d: it times its scripts too
+
+
+func server_args(bots: int, config_file: String) -> PackedStringArray:
+	var args := PackedStringArray(["--bots", str(bots), "--config_file", config_file])
+	args.append_array(forwarded(OS.get_cmdline_user_args()))
+	return args
+
+
+static func forwarded(args: PackedStringArray) -> PackedStringArray:
+	return forwarded_args(args, ["--hs-", "--bot_difficulty"])
