@@ -458,25 +458,14 @@ func round_limit() -> float:
 	return minf(asked, config.round_seconds) if asked > 0.0 else config.round_seconds
 
 
+## The phase clock and the round check, which run every tick, are gs-sim's.
+static var _clock: RefCounted = GSNativeHooks.make(&"GSSimRoundClock", "no round moves on")
+
+
 ## Last side standing, or the clock. [param seeking] is whether the clock counts yet.
 func _check_round(seeking: bool) -> void:
-	var hiders_left := alive_on(HIDERS)
-	var seekers_left := alive_on(SEEKERS)
-
-	if hiders_left == 0 and seekers_left == 0:
-		_decide(0, "nobody is left")
-	elif hiders_left == 0:
-		_decide(SEEKERS, "the seekers found everybody" if seeking else "nobody was hiding")
-	elif seekers_left == 0:
-		_decide(HIDERS, "the seekers are gone" if players_on(SEEKERS).size() > 0 else "nobody was seeking")
-	elif seeking and seek_elapsed >= round_limit():
-		match config.timeout_winner:
-			HIDERS:
-				_decide(HIDERS, "time: %d stayed hidden" % hiders_left)
-			SEEKERS:
-				_decide(SEEKERS, "time: the seekers hold the map")
-			_:
-				_decide(0, "time")
+	if _clock != null:
+		_clock.hide_seek_check(self, seeking, _round, MAP_TUNING)
 
 
 func _decide(winner: int, why: String) -> void:

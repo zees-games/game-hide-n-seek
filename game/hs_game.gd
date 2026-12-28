@@ -544,7 +544,8 @@ func _resolve_stomps() -> void:
 
 func _step(delta: float) -> void:
 	_respawn_the_fallen()
-	_advance_phase(delta)
+	if _clock != null:
+		_clock.hide_seek(self, delta, _round, MAP_TUNING)
 	_advance_holds()
 	_drive_bots()
 	_advance_use()

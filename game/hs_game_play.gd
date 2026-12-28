@@ -130,24 +130,6 @@ func _draw_sides() -> void:
 		GSLog.debug(CHANNEL, "seekers drawn", {"why": why})
 
 
-func _advance_phase(delta: float) -> void:
-	if phase == Phase.IDLE:
-		return
-
-	phase_elapsed += delta
-
-	match phase:
-		Phase.HIDE:
-			if phase_elapsed >= hide_limit():
-				seek_elapsed = 0.0
-				_set_phase(Phase.SEEK)
-			else:
-				_check_round(false)
-		Phase.SEEK:
-			seek_elapsed += delta
-			_check_round(true)
-
-
 ## Who is caught this tick: by a touch, by being watched, or both, as the server is set.
 ## A touch is two capsules within tag_range with no wall between (the wall test stops a tag through a partition).
 ## Being watched is a meter that drains when nobody watches, so breaking line of sight is the answer.
