@@ -9,6 +9,8 @@ const HsNative := preload("hs_native.gd")
 ## In the judged answers: this hider was not asked about.
 const NOT_JUDGED := -2
 
+## Gathers a tick's rows of the players: who can be caught by whom, who walks into the toys.
+var _player_rows: Object = GSNativeHooks.make(&"GSSimPlayerRows", "nobody is caught by touch or by sight, and nobody pushes a toy")
 var _catch_table: Object = null
 var _catch_walls: Object = null
 var _catch_solid: Object = null
@@ -34,33 +36,21 @@ func _ask_catching(hiding: Array[HsPlayer], hunting: Array[HsPlayer]) -> PackedI
 	if hiding.is_empty() or hunting.is_empty() or not _bind_catching():
 		return judged
 
-	var feet := PackedVector3Array()
-	var eyes := PackedVector3Array()
-	var aims := PackedVector3Array()
-	for seeker in hunting:
-		feet.append(seeker.controller.state.position)
-		eyes.append(seeker.eye_position())
-		aims.append(seeker.aim_direction())
-
-	var asked := PackedInt32Array()
-	var at := PackedVector3Array()
-	var low := PackedByteArray()
-	for slot in hiding.size():
-		var hider := hiding[slot]
-		if hider.is_alive() and not hider.watching and not hider.caught and not is_loading(hider.player_id):
-			asked.append(slot)
-			at.append(hider.controller.state.position)
-			low.append(1 if hider.controller.state.crouch_fraction > 0.5 else 0)
-
-	if asked.is_empty() or not bool(_catch_table.call(&"set_hunters", feet, eyes, aims)):  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
+	# Feet, eyes and aims of the seekers; places in `hiding`, feet and crouches of those who can be caught.
+	var rows: Array = _player_rows.call(&"seek", hunting, hiding, HsPlayer)  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
+	var asked: PackedInt32Array = rows[3]
+	if asked.is_empty() or not bool(_catch_table.call(&"set_hunters", rows[0], rows[1], rows[2])):  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
 		return judged
-	var found: PackedInt32Array = _catch_table.call(&"judge", at, low)  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
+	var found: PackedInt32Array = _catch_table.call(&"judge", rows[4], rows[5])  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
 	if found.size() != asked.size() * 2:
 		return judged
 
 	judged.resize(hiding.size() * 2)
 	judged.fill(NOT_JUDGED)
 	for i in asked.size():
+		# The host is asked only about somebody who would be caught.
+		if (found[i * 2] >= 0 or found[i * 2 + 1] >= 0) and is_loading(hiding[asked[i]].player_id):
+			continue
 		judged[asked[i] * 2] = found[i * 2]
 		judged[asked[i] * 2 + 1] = found[i * 2 + 1]
 	return judged
@@ -79,7 +69,7 @@ func _bind_catching() -> bool:
 			_catch_solid = ClassDB.instantiate(modules.get(&"sight", &""))
 			_catch_table = ClassDB.instantiate(modules.get(&"catching", &""))
 			_catch_table.call(&"set_sights", _catch_walls, _catch_solid)  # perf-lint: allow dynamic_call (once, when the table is made)
-	if _catch_table == null:
+	if _catch_table == null or _player_rows == null:
 		return false
 
 	# The masks of [method _clear_between].
