@@ -204,7 +204,7 @@ func _flash_audio_ref() -> GSNodeRef:
 
 
 ## The light on the eye follows the server's state (but not for 0.4 s after our own switch, which is shown at once); everybody else's beam, and ours when the camera is not our eye, comes from the crowd.
-func _present_flashlights(delta: float) -> void:
+func _present_flashlights() -> void:
 	var cfg := game.flashlight_conf()
 	var map_id := str(game.map_doc.get("id", ""))
 
@@ -237,17 +237,8 @@ func _present_flashlights(delta: float) -> void:
 
 	flash_crowd.set_viewer(camera.global_position)
 
-	for key: Variant in game.players:
-		var other: HsPlayer = game.players[key]
-		var shown := other.flashlight and other.is_alive() and not other.watching and (other != player or not own_eye)
-		flash_crowd.set_lit(key, shown)
-		if shown:
-			flash_crowd.place(key, other.eye_position(), other.aim_direction())
-
-	_flash_retain -= delta
-	if _flash_retain <= 0.0:
-		_flash_retain = 2.0
-		flash_crowd.retain(game.players.keys())
+	_beams.call(&"place", game.players, player if own_eye else null, true,
+		Vector2(HsPlayer.EYE_HEIGHT, HsPlayer.BODY_CROUCH - 0.15), 0.0, flash_crowd)
 
 
 ## Our own switch: shown at once, asked of the server (or done here, offline).

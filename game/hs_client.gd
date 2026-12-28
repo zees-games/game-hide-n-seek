@@ -464,7 +464,7 @@ func _present_hide() -> void:
 
 
 func _present_effects(delta: float) -> void:
-	_present_flashlights(delta)
+	_present_flashlights()
 	if audio != null:
 		audio.listen_from(camera.global_position)
 		if platform != null and platform.slide_sounds != null and audio.steps != null:

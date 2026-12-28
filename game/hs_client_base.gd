@@ -55,7 +55,8 @@ var console: GSConsoleController = null
 var flash: GSFlashlight = null
 var flash_crowd: GSFlashlightCrowd = null
 var _flash_msec := -100000
-var _flash_retain := 0.0
+## Everybody's beam, placed in gs-sim.
+var _beams: RefCounted = ClassDB.instantiate(&"GSSimPlayerBeams")
 
 var net: GSNetManager = null
 var bridge: HsNetBridge = null
