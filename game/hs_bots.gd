@@ -27,9 +27,12 @@ func drive() -> void:
 	if phase != 0:
 		_prepare()
 
-	_hear_steps(players)
+	_listen(players)
 	_sight_bind(players)
 	_walk_bind(players, _sight_ready)
+	var driven: Array[HsPlayer] = []
+	var commands: Array[GSFpsCommand] = []
+	var presses := PackedByteArray()
 
 	for id: StringName in players:
 		var player: HsPlayer = players[id]
@@ -54,20 +57,16 @@ func drive() -> void:
 		elif phase == 2:
 			_seek(player, command)
 
-		_step_round_people(player, command, players)
-		player.controller.apply_command(command)
 		# Pressed and let go on alternate ticks, so the game sees an edge each time.
-		if bool(_state_of(player).get("use_now", false)):
-			_state_of(player)["use_now"] = false
-			player.wants_use = not player.wants_use
-		else:
-			player.wants_use = _wants_door(player, command)
+		var state := _state_of(player)
+		var press := bool(state.get("use_now", false))
+		if press:
+			state["use_now"] = false
+		driven.append(player)
+		commands.append(command)
+		presses.append(1 if press else 0)
 
-	# Sounds older than a second are gone.
-	var t := now()
-	for i in range(_sounds.size() - 1, -1, -1):
-		if t - float(_sounds[i]["t"]) > 1.0:
-			_sounds.remove_at(i)
+	_finish(driven, commands, presses)
 
 
 ## [member legacy]: hiders stand still; a seeker walks in a straight line to the far corner of the
@@ -141,7 +140,7 @@ func _seek(player: HsPlayer, command: GSFpsCommand) -> void:
 		state["target"] = StringName()
 
 	# Heard something: the places round it first, and go if it is the going kind.
-	var heard := _heard(player, 1)
+	var heard: Dictionary = (_noticed.get(player.player_id, {}) as Dictionary).get("heard", {})
 	if not heard.is_empty():
 		var where: Vector3 = heard["at"]
 		var d := at.distance_to(where)

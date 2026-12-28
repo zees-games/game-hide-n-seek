@@ -100,7 +100,8 @@ func _watch_for_seekers(player: HsPlayer, state: Dictionary) -> void:
 	var nearest := _nearest_seen_seeker(player, at, profile.sight)
 	var nearest_d := INF if nearest == null else at.distance_to(nearest.controller.state.position)
 
-	var heard := _heard(player, 2)
+	var noticed: Dictionary = _noticed.get(player.player_id, {})
+	var heard: Dictionary = noticed.get("heard", {})
 	# Seen by it: it will make the hider out in a moment whatever the hider does, so go now, at a
 	# sprint, while the gap is widest. One walking past with its back turned is let pass.
 	var seen := nearest != null and _sight_sees(nearest, player)
@@ -119,7 +120,11 @@ func _watch_for_seekers(player: HsPlayer, state: Dictionary) -> void:
 	# keeping still only works for a seeker passing by. Seen walking at it, or heard getting
 	# closer, it is coming here.
 	var coming := _seeker_coming(state, at, nearest, nearest_d, seen, heard)
-	var catch_near := _catch_heard_near(player, state, at, t, profile)
+	# A catch heard close by: two seekers are about to start from there, one held a moment.
+	var catch_near := noticed.has("caught_at")
+	if catch_near:
+		state["threat"] = noticed["caught_at"]
+		state["threat_at"] = t
 
 	if not (seen or bumping or coming or catch_near or marked_chase):
 		return
@@ -189,18 +194,6 @@ func _seeker_coming(state: Dictionary, at: Vector3, nearest: HsPlayer, nearest_d
 			coming = true
 		state["heard_from"] = now_at
 	return coming
-
-
-## A catch heard close by: two seekers are about to start from there, one held a moment. Notes it as the threat.
-func _catch_heard_near(player: HsPlayer, state: Dictionary, at: Vector3, t: float, profile: GSBotProfile) -> bool:
-	var catch_near := false
-	for sound: Dictionary in _sounds:
-		if sound.get("caught", false) and at.distance_to(sound["at"]) < minf(profile.hearing, 15.0) \
-				and t - float(sound["t"]) < 0.5 and StringName(sound["by"]) != player.player_id:
-			catch_near = true
-			state["threat"] = sound["at"]
-			state["threat_at"] = t
-	return catch_near
 
 
 ## Where a hider flees to: running goes round a corner and well away, slipping away takes the nearest place out of sight.

@@ -17,7 +17,9 @@ func dt() -> float:
 ## A new round or map: every bot forgets what it was doing.
 func reset() -> void:
 	_state.clear()
-	_sounds.clear()
+	_noticed = {}
+	if _ears != null:
+		_ears.call(&"clear")  # perf-lint: allow dynamic_call (once a round)
 	_pool.clear()
 	doors_shut = 0
 	longest_stuck = 0.0
@@ -34,7 +36,7 @@ func on_caught(player_id: StringName) -> void:
 	if not players.has(player_id):
 		return
 	var who: HsPlayer = players[player_id]
-	_sounds.append({"at": who.controller.state.position, "loud": LOUD_TAUNT, "by": player_id, "t": now(), "caught": true})
+	_shout(who, true)
 
 
 ## A taunt was played: a shout every bot within earshot hears.
@@ -43,7 +45,24 @@ func on_taunted(player_id: StringName) -> void:
 	if not players.has(player_id):
 		return
 	var who: HsPlayer = players[player_id]
-	_sounds.append({"at": who.controller.state.position, "loud": LOUD_TAUNT, "by": player_id, "t": now()})
+	_shout(who, false)
+
+
+func _shout(who: HsPlayer, caught: bool) -> void:
+	if _ears_bind():
+		_ears.call(&"shout", who.controller.state.position, who.player_id, now(), caught)  # perf-lint: allow dynamic_call (one shout)
+
+
+## Makes the native half of the bots' tick, once; false without the library or with an older one.
+func _ears_bind() -> bool:
+	if not _ears_tried:
+		_ears_tried = true
+		if GSSim.has(&"hide_tick"):
+			# Read with get(): a GameSpice Sim without the row is a parse error when it is indexed.
+			var modules: Dictionary = GSSim.MODULES  # perf-lint: allow untyped_array (gs-sim's own table)
+			_ears = ClassDB.instantiate(modules.get(&"hide_tick", &""))
+			_ears.call(&"set_eyes", HsPlayer.EYE_HEIGHT, HsPlayer.BODY_CROUCH - 0.15)  # perf-lint: allow dynamic_call (once, when it is made)
+	return _ears != null
 
 
 ## Bakes and surveys the map now built, once per map. Only where bots run (the server, or solo).

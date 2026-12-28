@@ -166,29 +166,22 @@ static func _walk(command: GSFpsCommand, world_dir: Vector3) -> void:
 	command.move = Vector2(flat.dot(right), flat.dot(forward)).limit_length(1.0)
 
 
-## Steps round anybody within a metre: people pass through people here, and a bot that walks
-## through somebody walks through their camera.
-func _step_round_people(player: HsPlayer, command: GSFpsCommand, players: Dictionary) -> void:
-	if command.move.length() < 0.1:
-		return
-	var slot := int(_people_index.get(player, -1)) if _walk_ready else -1
-	if slot >= 0:
-		command.move = _walk_table.call(&"step", slot, command.move, command.yaw)  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a bot)
-
-
-## Opens a shut door it is walking into, and leaves open ones alone. Released between presses,
-## so the game sees an edge.
-func _wants_door(player: HsPlayer, command: GSFpsCommand) -> bool:
-	var map: Node3D = game.get("map")
-	var doors: Object = map.get("doors") if map != null else null
-	if doors == null or int(doors.call("count")) == 0 or command.move.length() < 0.1 or player.wants_use:
-		return false
-	var yaw := deg_to_rad(command.yaw)
-	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
-	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-	var going := (forward * command.move.y + right * command.move.x).normalized()
-	var index: int = doors.call("door_for", player.eye_position(), going, 1.6)
-	return index >= 0 and not bool(doors.call("is_open", index)) and not bool(doors.call("moving", index, int(game.get("_tick"))))
+## Ends the bots' tick in gs-sim: every command steps round anybody within a metre (people pass through people here, and a bot
+## that walks through somebody walks through their camera), and `wants_use` is pressed for [param presses], or to open a shut door
+## walked into, released between presses so the game sees an edge. Then the commands are applied.
+func _finish(driven: Array[HsPlayer], commands: Array[GSFpsCommand], presses: PackedByteArray) -> void:
+	if _ears != null:
+		var slots := PackedInt32Array()
+		slots.resize(driven.size())
+		for i in range(driven.size()):
+			slots[i] = _people_index.get(driven[i], -1) if _walk_ready else -1
+		var map: Node3D = game.get("map")
+		var doors: Object = map.get("doors") if map != null else null
+		var reach: Object = doors.call("native_reach") if doors != null else null  # perf-lint: allow dynamic_call (one call a tick)
+		var swings: Object = doors.call("native_state") if doors != null else null  # perf-lint: allow dynamic_call (one call a tick)
+		_ears.call(&"finish", driven, commands, slots, presses, _walk_table, reach, swings, int(game.get("_tick")), now())  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
+	for i in range(driven.size()):
+		driven[i].controller.apply_command(commands[i])
 
 
 ## Which way to step aside when caught on something ahead: towards a wall within a body's width when there is one on one side only,

@@ -227,6 +227,11 @@ func _pose(index: int, f: float) -> void:
 	_reach_pose(index)
 
 
+## The native panels to reach for, for whoever asks about many at once (the bots), or null without the library.
+func native_reach() -> Object:
+	return _reach
+
+
 ## The native door state for whoever searches the doors (the bots), or null without the library.
 func native_state() -> Object:
 	return _state

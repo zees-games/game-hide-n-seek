@@ -5,10 +5,6 @@ const HsPlayer := preload("hs_player.gd")
 
 const CHANNEL := "hs.bots"
 
-## How loud moving is, as a share of `bot_hearing`: sprinting, running, crouched.
-const LOUD_SPRINT := 0.45
-const LOUD_RUN := 0.28
-const LOUD_CROUCH := 0.06
 
 ## A taunt is a shout.
 const LOUD_TAUNT := 1.0
@@ -177,8 +173,11 @@ var _survey_at: int = 0
 ## player id -> the bot's own state.
 var _state: Dictionary = {}
 
-## Sounds this tick and the last second: `[{at, loud, by, side, t}]`.
-var _sounds: Array[Dictionary] = []
+## gs-sim's GSSimHideTick: the sounds of the last second, who hears them, the doorways and the end of the bots' tick; null without it.
+var _ears: Object = null
+var _ears_tried := false
+## What the tick's [method _listen] found, by player id: `{heard: {at, loud}, caught_at, door}`, each only when there is one.
+var _noticed: Dictionary = {}
 
 ## Doors stand-ins have shut behind them this round, for the suite.
 var doors_shut: int = 0

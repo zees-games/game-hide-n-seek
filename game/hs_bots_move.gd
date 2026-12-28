@@ -25,57 +25,36 @@ func _aim_of(player: HsPlayer) -> GSBotAim:
 	return _state_of(player)["aim"]
 
 
-## Every moving body makes footsteps: how loud is how it moves.
-func _hear_steps(players: Dictionary) -> void:
-	var t := now()
-	# Four times a second is enough to hear somebody coming.
-	if int(game.get("_tick")) % maxi(int(game.get("tick_rate")) / 4, 1) != 0:
+## Has gs-sim gather the tick's footsteps and what every bot notices ([member _noticed]).
+func _listen(players: Dictionary) -> void:  # perf-lint: allow untyped_array (the game keeps its players in an untyped Dictionary)
+	_noticed = {}
+	if not _ears_bind():
 		return
-	for id: StringName in players:
-		var body: HsPlayer = players[id]
-		if not body.is_alive() or body.watching:
-			continue
-		var v := body.controller.state.velocity
-		var speed := Vector2(v.x, v.z).length()
-		if speed < 1.0:
-			continue
-		var loud := LOUD_RUN
-		if body.controller.state.crouch_fraction > 0.5:
-			loud = LOUD_CROUCH
-		elif speed > body.controller.tunables.max_speed * 1.1:
-			loud = LOUD_SPRINT
-		_sounds.append({"at": body.controller.state.position, "loud": loud, "by": id, "t": t})
+	_cache_shut_panels()
+	# Four times a second is enough to hear somebody coming.
+	var steps := int(game.get("_tick")) % maxi(int(game.get("tick_rate")) / 4, 1) == 0
+	_noticed = _ears.call(&"listen", players, game.get("sides"), steps, settings().profile.hearing, now())  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
 
 
-## The loudest sound from [param side] this bot heard in the last second, or an empty dictionary.
-func _heard(player: HsPlayer, side: int) -> Dictionary:
-	var hearing := settings().profile.hearing
-	var best: Dictionary = {}
-	var best_near := INF
-	for sound: Dictionary in _sounds:
-		var by: StringName = sound["by"]
-		if by == player.player_id or int(game.call("team_of", by)) != side:
-			continue
-		var d := player.controller.state.position.distance_to(sound["at"])
-		if d <= hearing * float(sound["loud"]) and d < best_near:
-			best_near = d
-			best = sound
-	return best
-
-
-## Door panel origins when shut, read once per door set: the scan in `_note_doorway` runs every tick for every bot.
-var shut_panels := PackedVector3Array()
+## The door set whose shut panels gs-sim holds, and how many.
 var _shut_panels_for: Object = null
+var _shut_panels := 0
 
 
-func _cache_shut_panels(doors: Object) -> void:
-	var total := int(doors.call("count"))
-	if _shut_panels_for == doors and shut_panels.size() == total:
+## Hands gs-sim where each door's panel is when shut, once per door set.
+func _cache_shut_panels() -> void:
+	var map: Node3D = game.get("map")
+	var doors: Object = map.get("doors") if map != null else null
+	var total := int(doors.call("count")) if doors != null else 0  # perf-lint: allow dynamic_call (one call a tick)
+	if _shut_panels_for == doors and _shut_panels == total:
 		return
 	_shut_panels_for = doors
-	shut_panels.resize(total)
+	_shut_panels = total
+	var at := PackedVector3Array()
+	at.resize(total)
 	for index in range(total):
-		shut_panels[index] = (doors.call("panel_transform", index, 0.0) as Transform3D).origin
+		at[index] = (doors.call("panel_transform", index, 0.0) as Transform3D).origin
+	_ears.call(&"set_panels", at)  # perf-lint: allow dynamic_call (once per door set)
 
 
 ## Remembers the doorway the hider is in and, once through and clear of the panel's sweep, decides whether to shut the door behind it:
@@ -88,13 +67,10 @@ func _note_doorway(player: HsPlayer, state: Dictionary, goal: Vector3) -> void:
 	var at := player.controller.state.position
 	var through: int = state.get("door_through", -1)
 	if through < 0:
-		_cache_shut_panels(doors)
-		for index in range(shut_panels.size()):
-			var panel: Vector3 = shut_panels[index]
-			if Vector2(panel.x - at.x, panel.z - at.z).length() < 0.9 and absf(panel.y - at.y) < 2.0:
-				state["door_through"] = index
-				state["door_side"] = at
-				return
+		var noticed: Dictionary = _noticed.get(player.player_id, {})
+		if noticed.has("door"):
+			state["door_through"] = noticed["door"]
+			state["door_side"] = at
 		return
 	var panel_at: Vector3 = (doors.call("panel_transform", through, 0.0) as Transform3D).origin
 	var away := Vector2(panel_at.x - at.x, panel_at.z - at.z).length()

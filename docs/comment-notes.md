@@ -12,7 +12,7 @@ The longer reasoning that used to sit above code in the files below, kept here w
 
 ## `game/hs_bots_walk.gd` and `game/hs_doors.gd`, natively
 
-- `_step_round_people` is gs-sim's GSSimCrowdStep: `_walk_bind` loads everybody's feet and flags once a tick, straight after `_sight_bind`, whose arrays it shares, and each bot's step is one call. `is_alive` is asked in script while packing, so an override of it counts.
+- `_finish` (GSSimHideTick) steps every bot round people through gs-sim's GSSimCrowdStep: `_walk_bind` loads everybody's feet and flags once a tick, straight after `_sight_bind`, whose arrays it shares, and each bot's step is one call. `is_alive` is asked in script while packing, so an override of it counts.
 - `door_for` is gs-sim's GSSimDoorReach: `pose_at` writes a panel after posing its body, from the body's own transform.
 - Which doors to pose, where a panel is, what it sweeps, and the bots' searches over the doors (`_find_detour`, `_open_door_index_near`) are gs-sim's GSSimDoorState (`HsDoors.native_state`), told of every use, reset and tick rate as they happen. It is made with the map; a script `pose_at` drops it until the next map, because the poses it counts on are then not its own. The `_los` and floor checks after `_find_detour` stay in script.
 - `_next_corner` is gs-sim's GSSimBotWalk (`_corner_bind` hands it the tick's space), with the rays of `_body_clear`.
