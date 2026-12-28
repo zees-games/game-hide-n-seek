@@ -430,20 +430,13 @@ func _process(delta: float) -> void:
 		_present_effects(delta)
 		return
 
-	var state := player.controller.state
-	var pitch := deg_to_rad(state.pitch)
-	var yaw := deg_to_rad(state.yaw)
-	var rig: Node3D = _arm if _arm != null and is_instance_valid(_arm) else camera
-	rig.rotation = Vector3(pitch, yaw, 0.0)
-
-	var drawn := player.controller.render_state()
-	var eye_height := _rig_height
-
 	# First person follows a crouch down, as the server's eye does for the sight rule.
-	if not third_person:
-		eye_height = player.eye_position().y - state.position.y
-
-	rig.global_position = drawn.position + Vector3(0.0, eye_height, 0.0)
+	var eye_height := _rig_height if third_person else player.eye_position().y - player.controller.state.position.y
+	if _eyes == null:
+		_eyes = GSNativeHooks.make(&"GSSimEyeRig", "the camera does not follow the player")
+	if _eyes != null:
+		var rig: Node3D = _arm if _arm != null and is_instance_valid(_arm) else camera
+		var _speed: float = _eyes.call(&"place", player, rig, eye_height, Vector2.ZERO, true)  # perf-lint: allow dynamic_call the library is optional
 
 	_present_effects(delta)
 

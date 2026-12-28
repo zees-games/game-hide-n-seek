@@ -81,6 +81,8 @@ var _watch_id: int = -1
 var _arm: GSCameraBoom = null
 var _fade: GSCameraFade = null
 var _rig_height: float = 0.0
+## gs-sim's camera on this client's own eyes (`GSSimEyeRig`), made on first use.
+var _eyes: RefCounted = null
 var _started_msec: int = Time.get_ticks_msec()
 
 ## The last whole second of the hide a beep was played for.
