@@ -136,8 +136,14 @@ func spectate_step(direction: int) -> void:
 		chat.notice(moved.error.message)
 
 
-## Everybody's figure of one frame, posed in one native call at the end of [method present_frame].
+## gs-sim's GSSimHideDraw: where everybody is drawn, their figures and their beacons, in one call a frame.
+static var _draw: Object = GSNativeHooks.make(&"GSSimHideDraw", "nobody is drawn")
+
+## The figures of player classes that draw themselves ([method HsPlayer.present_body] overridden).
 static var _figures := GSHumanoidFigureBatch.new()
+
+## Nobody's colour, then each side's ([method HsGame.side_colour]).
+static var _colours := PackedColorArray([Color(0.7, 0.7, 0.7)] + HsGame.TEAM_COLOURS)
 
 
 ## Everything a frame draws that a tick does not: the netcode's interpolation, every player in
@@ -163,37 +169,17 @@ static func present_frame(
 	if own != null and own.controller != null:
 		own.controller.set(&"render_clock", p_net.clock if networked else null)
 
-	if p_game == null:
+	if p_game == null or _draw == null:
 		return 0
 
-	var shown := 0
 	var period := p_game.config.beacon_period if p_game.config != null else 2.0
+	var drawn: Array = _draw.call(
+		&"present", p_game, p_game.players, own, watched, _figures, _colours, first_person, networked, delta, period
+	)
 
-	for key: StringName in p_game.players:
-		var body: HsPlayer = p_game.players[key]
-
-		if body == null or not is_instance_valid(body) or not body.is_inside_tree():
-			continue
-
-		var mine := body == own
-		var at := drawn_position(body, networked and not mine)
-		var colour := p_game.side_colour(p_game.team_of(key))
-		var hidden := (mine and first_person) or body == watched
-
-		if body.present_body(hidden, at, colour, _figures):
-			shown += 1
-
-		var _pinged := body.present_beacon(delta, at, mine and first_person, period)
-
+	GSHumanoidFigureBatch.animate_all(drawn[1], drawn[2], drawn[3])
 	var _posed := _figures.flush()
-	return shown
-
-
-static func drawn_position(body: HsPlayer, remote: bool) -> Vector3:
-	if remote or body.controller == null:
-		return body.global_position
-
-	return body.controller.render_state().position
+	return drawn[0]
 
 
 ## The sound manager the flashlight clicks play through, or null before audio is up.

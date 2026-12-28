@@ -296,42 +296,53 @@ func is_alive() -> bool:
 
 
 
+## gs-sim's GSSimHideDraw: this player's figure and beacon for one frame. Everybody's together is
+## [method HsClientView.present_frame].
+static var _draw: Object = GSNativeHooks.make(&"GSSimHideDraw", "nobody is drawn")
+
+## What [method _dress] last built the figure for; GSSimHideDraw asks again when either changes.
+var _dressed_for: Variant = null
+var _dressed_as: GSAvatar = null
+
+
 ## Draws the beacon at [param at], from the admin's flag or the rule's. Returns whether it
 ## pinged.
 func present_beacon(delta: float, at: Vector3, local_view: bool, period: float) -> bool:
-	if not (beacon or marked) or not is_alive():
-		if beacon_marker != null:
-			beacon_marker.queue_free()
-			beacon_marker = null
-		return false
-
-	if beacon_marker == null:
-		beacon_marker = GSFxBeacon.new()
-		beacon_marker.name = "Beacon"
-		beacon_marker.period = period
-		# The rule's marker is the hiders' blue, so it reads as "a hider is here" and not as an
-		# admin's punishment; an admin's is the family's magenta.
-		beacon_marker.colour = Color(0.98, 0.22, 0.86) if beacon else Color(0.35, 0.7, 1.0)
-		beacon_marker.column_base = hull_height() + 0.4
-		add_child(beacon_marker)
-
-	beacon_marker.local_view = local_view
-	beacon_marker.global_position = at
-	return beacon_marker.advance(delta)
+	return _draw != null and _draw.call(&"present_beacon", self, delta, at, local_view, period)
 
 
-## What the figure is told of its movement, kept so a frame builds no dictionary.
-var _motion: Dictionary = {}  # perf-lint: allow untyped_array the native figure takes it untyped
+## The marker of a beacon that has just come on.
+func _new_marker(period: float) -> void:
+	beacon_marker = GSFxBeacon.new()
+	beacon_marker.name = "Beacon"
+	beacon_marker.period = period
+	# The rule's marker is the hiders' blue, so it reads as "a hider is here" and not as an
+	# admin's punishment; an admin's is the family's magenta.
+	beacon_marker.colour = Color(0.98, 0.22, 0.86) if beacon else Color(0.35, 0.7, 1.0)
+	beacon_marker.column_base = hull_height() + 0.4
+	add_child(beacon_marker)
 
 
 ## Draws this player for one frame at [param at], in [param team_colour]. Returns whether anything was shown.
-## A side change rebuilds the figure, because the colour is painted into its torso.
 func present_body(hidden: bool, at: Vector3, team_colour: Color, batch: GSHumanoidFigureBatch = null) -> bool:
-	var shown := not hidden and is_alive() and not watching
+	if _draw == null:
+		return false
+	var drawn: Array = _draw.call(&"present_body", self, hidden, at, team_colour)
+	var people: Array = drawn[1]
+	if batch != null and not people.is_empty():
+		batch.add(people[0], drawn[2][0], drawn[3][0])
+	elif not people.is_empty():
+		GSHumanoidFigureBatch.animate_all(people, drawn[2], drawn[3])
+	return drawn[0] > 0
+
+
+## Makes the figure, or builds it again in another look. A side change rebuilds it, because the colour is painted into
+## its torso.
+func _dress(team_colour: Color) -> void:
+	_dressed_for = team_colour
+	_dressed_as = avatar
 
 	if figure == null:
-		if not shown:
-			return false
 		figure = HsFigure.new()
 		figure.name = "Figure"
 		add_child(figure)
@@ -340,20 +351,6 @@ func present_body(hidden: bool, at: Vector3, team_colour: Color, batch: GSHumano
 
 	if figure.atlas != atlas or not figure.team_colour.is_equal_approx(team_colour):
 		figure.build(BODY_HEIGHT, atlas, team_colour)
-
-	figure.visible = shown
-
-	if shown:
-		var velocity := controller.state.velocity
-		_motion["on_floor"] = controller.state.mode == GSFpsState.Mode.GROUND
-		_motion["vertical"] = velocity.y
-		_motion["crouched"] = controller.state.crouch_fraction > 0.5
-		# The view's pitch: the upper body and the head follow it.
-		_motion["aim"] = deg_to_rad(controller.state.pitch)
-		figure.set_motion(_motion)
-		figure.pose(at, deg_to_rad(controller.state.yaw), Vector2(velocity.x, velocity.z).length(), batch)
-
-	return shown
 
 
 func _atlas() -> String:
