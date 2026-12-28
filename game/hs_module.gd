@@ -424,32 +424,20 @@ func _game_hibernation(hibernating: bool) -> void:
 		vote.note_woke()
 
 
+## The vote clock, roster timer and pings, in gs-sim.
+var _round: Object = ClassDB.instantiate(&"GSSimRoundModule")
+
+
 ## Keeps enough people in the round for there to be one.
 ## A seeker and a hider, or nothing happens: a side with nobody satisfies "round over" on the first tick, so one person alone would loop start/end rounds, each decided correctly and never erroring.
 ## A stand-in is removed the moment a person takes their place.
 func _game_tick(_tick: int, delta: float) -> void:
-	if vote != null:
-		vote.advance(delta)
-
-	_since_roster_check += delta
-
-	if _since_roster_check < ROSTER_INTERVAL:
-		return
-
-	_since_roster_check = 0.0
-	_keep_the_round_full()
-	_note_pings()
+	_round.call(&"game_tick", self, delta, ROSTER_INTERVAL)
 
 
 ## Each session's ping onto its player, for the Tab board. gs-server already keeps it.
 func _note_pings() -> void:
-	var world := game as HsGame
-	if world == null or server == null:
-		return
-	for session in server.playing_sessions():
-		var who: HsPlayer = world.players.get(HsNetBridge.player_key(session.userid))
-		if who != null:
-			who.ping_ms = session.ping_ms
+	_round.call(&"note_pings", self)
 
 
 func _keep_the_round_full() -> void:
