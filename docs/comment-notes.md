@@ -16,7 +16,7 @@ The longer reasoning that used to sit above code in the files below, kept here w
 
 ## `game/hs_game_catching.gd`, natively
 
-- `_judge_catching` asks gs-sim's GSSimCatching once a tick for every hider: who touches them, and who watches those nobody touches. The seekers are listed before the first catch of the tick, so one batch gives what asking hider by hider gave. There is no script twin: without the library nobody is caught.
+- `_advance_catching` asks gs-sim (GSSimHideRound.catching, with GSSimCatching for the rays) once a tick for every hider: who touches them, and who watches those nobody touches. The seekers are listed before the first catch of the tick, so one batch gives what asking hider by hider gave. There is no script twin: without the library nobody is caught.
 
 ## `HsMapImport.wire` (game/hs_map_import.gd)
 

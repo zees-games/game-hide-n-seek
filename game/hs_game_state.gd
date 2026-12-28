@@ -12,7 +12,9 @@ var stomp: GSStomp = GSStomp.new()
 var _pre_vy: Dictionary = {}
 ## Lag-compensated hulls (`mp_solidplayers_unlag`): an `HsHullView`, set by a netcode bridge on both ends; null with no network, where nothing is lagged. Its rewind moves the bodies in `players`.
 var hull_view: RefCounted = null
-var _stomp_hulls: Array = []  # scratch for _resolve_stomps, cleared each call
+## gs-sim's GSSimHideRound: the loops over everybody in a tick (catching, holds, the use key, taunts, beacons, falls, the
+## start of the walk); null without it.
+var _round: Object = GSNativeHooks.make(&"GSSimHideRound", "nobody moves, nobody is caught and nobody taunts")
 ## The ambience cvars (`hs_ambient*`): bound by the module (REPLICATED), followed by a client through its link.
 var ambient_rules: GSAmbienceRules = HsAmbience.make_rules()
 
@@ -194,13 +196,7 @@ func alive_on(side: int) -> int:
 		if side == SEEKERS and remote_seekers >= 0:
 			return remote_seekers
 
-	var total := 0
-
-	for player in players_on(side):
-		if player.is_alive() and not player.watching:
-			total += 1
-
-	return total
+	return _round.call(&"left", players, sides, side) if _round != null else 0  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a question
 
 
 func sides_are_playable() -> bool:

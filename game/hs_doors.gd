@@ -205,7 +205,7 @@ func panel_transform(index: int, f: float, flip: int = -1) -> Transform3D:
 
 ## Door [param index]'s panel at [param f] of the way open as two world points at its middle
 ## height, `[hinge edge, free edge]`. A bot steps round the free edge of an open panel that
-## stands across its way (`HsBots._door_detour`); the hinge edge is against the wall.
+## stands across its way (gs-sim's GSSimHideBrain); the hinge edge is against the wall.
 func panel_ends(index: int, f: float) -> PackedVector3Array:
 	var spec: Dictionary = doors[index]["spec"]
 	var half := HsMapDoc.v3(spec["size"]).x * 0.5

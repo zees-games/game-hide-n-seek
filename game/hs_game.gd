@@ -504,22 +504,17 @@ func tick_once(tick: int) -> void:
 
 ## After everybody moved: a player who came down onto another's head hurts them (cvars `sv_stomp*`, off by
 ## default), and bounces. Server-side; a client sees the health arrive.
-# hot-script: damage rules on a tick with a fall; GSSimStompPairs finds who is near
+# hot-script: damage rules on a tick with a fall; GSSimHideRound.stomps finds who is near
 func _resolve_stomps() -> void:
 	if _pre_vy.is_empty() or not authoritative or not stomp.rules.enabled or combat == null or phase == Phase.IDLE:
 		return
 
-	var hulls := _stomp_hulls
-	hulls.clear()
+	if _round == null:
+		return
 
-	for id: StringName in players:
-		var other: HsPlayer = players[id]
-
-		if other.is_alive() and not other.watching and other.controller != null:
-			hulls.append({"id": other.entity_id, "feet": other.controller.state.position,
-				"height": other.hull_height(), "radius": other.controller.tunables.radius, "team": -1})
-
-	var near := _rows.stomp_near(hulls, _pre_vy)
+	var gathered: Array = _round.call(&"stomps", players, _pre_vy, stomp.rules.head_tolerance, stomp.get_script() == GSStomp, HsPlayer)  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a tick
+	var hulls: Array = gathered[0]  # perf-lint: allow untyped_array (from gs-sim)
+	var near: Dictionary = gathered[1]  # perf-lint: allow untyped_array (from gs-sim)
 
 	for id: StringName in _pre_vy:
 		var player: HsPlayer = players[id]
@@ -602,8 +597,8 @@ func describe() -> Dictionary:
 ## Everybody alive and in play moves: one native loop (hs_rows.gd), or each in turn here.
 # hot-script: the loop below runs only where the native rows cannot (an older addon or gs-sim, a subclass's own step)
 func _move_players(delta: float) -> void:
-	if _rows.ready(players):
-		_rows.tick(_tick, delta, _pre_vy)
+	if _round != null and _rows.ready(players):
+		_rows.tick(_round, _tick, delta, _pre_vy)
 		return
 
 	for id: StringName in players:
