@@ -282,8 +282,7 @@ func server_tick(tick: int) -> void:
 
 	if net != null:
 		# The toys where the physics left them, before the snapshot goes.
-		for behaviour: GSGameToyNet in _toy_nets:
-			behaviour.pull()
+		GSGameToyNet.pull_list(_toy_nets)
 
 		_in_server_tick = true
 		net.server_tick(tick)
