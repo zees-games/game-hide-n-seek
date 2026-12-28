@@ -356,15 +356,6 @@ func _clock_body() -> PackedByteArray:
 	)
 
 
-## [param packet] and the commands before it from the local replay history, oldest first,
-## for one input packet. See [constant INPUT_COPIES].
-func _input_copies(packet: GSNetInput) -> Array:
-	var batch: Array = Array(net.local_inputs().recent(INPUT_COPIES, packet.tick - 1))
-	batch = batch.slice(maxi(0, batch.size() - (INPUT_COPIES - 1)))
-	batch.append(packet)
-	return batch
-
-
 func _join_body(session_id: int) -> PackedByteArray:
 	var behaviour: HsPlayerNet = _behaviours.get(session_id)
 

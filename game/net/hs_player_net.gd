@@ -130,31 +130,18 @@ func _register_net_vars() -> void:
 
 
 func _net_apply_input(input: GSNetInput, _tick: int) -> void:
-	var command := input as HsNetCommand
+	var native := HsSeatWire.match_net()
 
-	if command != null:
-		last_move = command.move
-		last_view_q = command.view_lag_q
-		last_view_back = command.view_back
-		last_view_span = command.view_span
-		last_view_tick = command.tick
+	if native != null:
+		native.call(&"apply_input", self, input)  # perf-lint: allow dynamic_call the library is optional
 
 
 ## On the authority the whole game ticks as one, so the first behaviour through drives the world and the rest find it done. A predicting client simulates its one predicted player, which is all a client may compute.
 func _net_simulate(tick: int, delta: float) -> void:
-	if player == null:
-		return
+	var native := HsSeatWire.match_net()
 
-	if identity != null and identity.is_authoritative:
-		if bridge != null:
-			bridge.ensure_game_ticked(tick)
-	else:
-		# The prediction: the controller's own tick, with the same hold modifier the server
-		# applies, which travels in the movement state.
-		player.controller.apply_command(last_move.duplicate_command())
-		bridge.game.step_against_view(player.player_id, tick, player.controller.simulate_tick.bind(tick, delta))
-
-	pull()
+	if native != null:
+		native.call(&"simulate", self, tick, delta, GSFpsNetSync.timer_scale)  # perf-lint: allow dynamic_call the library is optional
 
 
 ## What the simulation left this player as, onto the wire's columns, all in gs-sim. Ping, warps and whatever else only the server
