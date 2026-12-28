@@ -77,6 +77,17 @@ var touch: HsTouch = null
 ## The spectator's free camera while roaming, and the mouse motion not yet turned into a look.
 var _free_cam: GSSpectatorFreeCam = null
 var _roam_look: Vector2 = Vector2.ZERO
+
+## The per-frame input and camera loops, in gs-sim's `GSSimClientFrame`.
+var _client_frame: Object = _make_client_frame()
+
+
+static func _make_client_frame() -> Object:
+	var frame := GSNativeHooks.make(&"GSSimClientFrame", "the client sends no input and its cameras do not move")
+	if frame != null:
+		frame.call(&"setup", [GSFpsCommand, GSSpectatorFreeCam, GSCameraProbe])  # perf-lint: allow dynamic_call the library is optional
+	return frame
+
 var _watch_id: int = -1
 var _arm: GSCameraBoom = null
 var _fade: GSCameraFade = null

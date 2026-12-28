@@ -378,41 +378,8 @@ func _on_death(session_id: int, _by: int, why: StringName) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# The use key, held: the game makes the press from the edge, on the server or here.
-	var use := (_pointer_ours() or touch != null) and not _covered() and InputMap.has_action(HsBindings.USE) and Input.is_action_pressed(HsBindings.USE)
-
-	if _offline:
-		if player != null:
-			player.wants_use = use
-		return
-
-	if net == null or not net.is_running() or bridge == null:
-		return
-
-	# Snapshots read since the last frame are reconciled before the clock moves: the replay runs to the clock's
-	# tick, and after `advance` that is a tick `predict_tick` has yet to simulate, so it was played twice.
-	net.flush_reconcile()
-
-	var ticks := net.clock.advance(delta)
-
-	# The clock has advanced; only the sampling waits, so the mouse does not pile up a turn
-	# behind the cover and the server sees an idle body until it lifts.
-	if _covered():
-		return
-
-	var move := _sampler.sample(delta) if _sampler != null else GSFpsCommand.new()
-	move.set_button(HsPlayer.USE_BUTTON, use)
-
-	if is_roaming():
-		# The roaming spectator flies a camera and does not walk the dead body about.
-		move.move = Vector2.ZERO
-		move.buttons = 0
-
-	for i in range(ticks):
-		if not net.clock.is_synced():
-			continue
-
-		bridge.client_tick(net.clock.input_tick() - (ticks - 1 - i), move)
+	if _client_frame != null:
+		_client_frame.call(&"input_hide_seek", self, delta, HsBindings.USE, HsPlayer.USE_BUTTON)  # perf-lint: allow dynamic_call the library is optional
 
 
 func _process(delta: float) -> void:

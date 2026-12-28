@@ -15,46 +15,9 @@ func _watched_through_eyes() -> HsPlayer:
 	return game.players.get(StringName(game.spectate.watching(player.player_id)))
 
 
+## The spectator's camera while out, in gs-sim's `GSSimClientFrame`; whether it took the camera.
 func _drive_spectator_camera() -> bool:
-	if not is_spectating():
-		if camera.get_parent() == self:
-			_place_camera()
-
-		if hud != null:
-			hud.set_watching("")
-
-		return false
-
-	if camera.get_parent() != self:
-		camera.get_parent().remove_child(camera)
-		add_child(camera)
-		camera.current = true
-
-		if _arm != null and is_instance_valid(_arm):
-			_arm.queue_free()
-			_arm = null
-
-	# Chase and death cameras pulled out of the house by gs-spectate, given the level.
-	var manager: GSSpectatorManager = game.spectate.manager
-	if manager != null and manager.camera_world == null and game.physics != null:
-		manager.camera_world = camera.get_world_3d()
-		manager.camera_mask = game.physics.layer_mask(&"world") | game.physics.layer_mask(&"prop")
-
-	var where := game.spectate.camera_for(player.player_id)
-
-	if game.spectate.is_roaming(player.player_id):
-		where = _fly_free_camera()
-	else:
-		_free_cam = null
-
-	if where != Transform3D.IDENTITY:
-		camera.global_transform = where
-
-	if hud != null:
-		game.spectate.roam_key = _key(HsBindings.ROAM)
-		hud.set_watching(game.spectate.line_for(player.player_id))
-
-	return true
+	return _client_frame != null and _client_frame.call(&"spectator_camera", self, HsBindings.ROAM)  # perf-lint: allow dynamic_call the library is optional
 
 
 ## The free-roam key: into a free camera while out, and back onto a player from it. On a
@@ -80,43 +43,6 @@ func toggle_roam() -> void:
 func is_roaming() -> bool:
 	return game != null and game.spectate != null and player != null \
 		and game.spectate.is_roaming(player.player_id)
-
-
-## One frame of the free camera: the mouse turn folded in, then the movement keys. Seeded
-## from where the camera was on the first frame of a roam, so it starts where the spectator
-## looked. The pose is kept in the manager too, so a later hand-over starts from it.
-func _fly_free_camera() -> Transform3D:
-	if _free_cam == null:
-		_free_cam = GSSpectatorFreeCam.new()
-		_free_cam.rules = game.spectate_rules
-		_free_cam.seed_from(camera.global_transform)
-
-	var sens := deg_to_rad(_sampler.tunables.mouse_sensitivity) if _sampler != null else 0.0025
-	_free_cam.look(Vector2(-_roam_look.x, -_roam_look.y) * sens)
-	_roam_look = Vector2.ZERO
-
-	var move := Vector3.ZERO
-
-	if _pointer_ours() and not _covered():
-		move = Vector3(
-			_strength(&"gs_fps_right") - _strength(&"gs_fps_left"),
-			_strength(&"gs_fps_jump") - _strength(&"gs_fps_crouch"),
-			_strength(&"gs_fps_forward") - _strength(&"gs_fps_back"),
-		)
-
-	var pose := _free_cam.step(
-		move, _held(&"gs_fps_sprint"), _held(&"gs_fps_walk"), get_process_delta_time()
-	)
-	var _kept := game.spectate.manager.move_free(String(player.player_id), pose.origin, pose.basis)
-	return pose
-
-
-static func _strength(action: StringName) -> float:
-	return Input.get_action_strength(action) if InputMap.has_action(action) else 0.0
-
-
-static func _held(action: StringName) -> bool:
-	return InputMap.has_action(action) and Input.is_action_pressed(action)
 
 
 func spectate_step(direction: int) -> void:
