@@ -101,6 +101,9 @@ var bots: HsBots = HsBots.new(self)
 const BOT_NAMES := ["Pip", "Moss", "Juniper", "Quill", "Basil", "Wren", "Clover", "Sorrel", "Fern", "Rowan", "Hazel", "Linden"]
 
 
+static var _who: RefCounted = GSNativeHooks.make(&"GSSimSides", "nobody is counted on a side")
+
+
 func _decision() -> Dictionary:
 	return {"decided": _decided, "winner": _winner}
 
@@ -172,11 +175,8 @@ func side_colour(side: int) -> Color:
 
 func players_on(side: int) -> Array[HsPlayer]:
 	var out: Array[HsPlayer] = []
-
-	for id: StringName in players:
-		if int(sides.get(id, 0)) == side:
-			out.append(players[id])
-
+	if _who != null:
+		out.assign(_who.on(players, sides, side))
 	return out
 ## Whether a player's client is still behind its loading cover: `func(player_key: StringName) -> bool`.
 ## Unset (offline, a suite, a bot) nobody is loading; a covered client is neither caught nor drawn

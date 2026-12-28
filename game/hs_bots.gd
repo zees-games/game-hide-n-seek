@@ -29,6 +29,9 @@ var _asks_place := false
 var _doors_state: Object = null
 
 
+static var _who: RefCounted = GSNativeHooks.make(&"GSSimSides", "no stand-in plays")
+
+
 func _init(p_game: Node = null) -> void:
 	game = p_game
 	GSNativeHooks.moved(self, GSNativeHooks.stock(self, "hs_bots.gd"), MOVED, "stand-ins' senses and steps",
@@ -38,14 +41,7 @@ func _init(p_game: Node = null) -> void:
 ## What every stand-in presses this tick. Called by the game before the bodies move.
 func drive() -> void:
 	var players: Dictionary = game.get("players")
-	var any := false
-
-	for id: StringName in players:
-		if (players[id] as HsPlayer).is_bot:
-			any = true
-			break
-
-	if not any:
+	if _who == null or not _who.any(players, &"is_bot"):
 		return
 
 	var phase: int = game.get("phase")
