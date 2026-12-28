@@ -1,6 +1,5 @@
 extends GSNetBehaviour
 
-const HsNetCommand := preload("hs_net_command.gd")
 const HsPlayer := preload("../hs_player.gd")
 const HsSeatWire := preload("hs_seat_wire.gd")
 
@@ -87,7 +86,13 @@ var last_view_tick: int = -1
 var last_state_tick: int = -1
 
 
+## Both halves of a tick, a peer's command and the step, in gs-sim. The server and the predictor call it directly; the two
+## methods below are for a script that calls or extends them.
+var _work: RefCounted = HsSeatWire.work()
+
+
 func _register_net_vars() -> void:
+	use_net_work(_work, "hs_player_net.gd")
 	GSNativeHooks.moved(self, GSNativeHooks.stock(self, "hs_player_net.gd"), MOVED, "player snapshots", "pull, _net_state_applied or _net_interpolated")
 
 	for spec in GSFpsNetSync.state_specs():
@@ -130,18 +135,14 @@ func _register_net_vars() -> void:
 
 
 func _net_apply_input(input: GSNetInput, _tick: int) -> void:
-	var native := HsSeatWire.match_net()
-
-	if native != null:
-		native.call(&"apply_input", self, input)  # perf-lint: allow dynamic_call the library is optional
+	if _work != null:
+		_work.apply_input(self, input)
 
 
 ## On the authority the whole game ticks as one, so the first behaviour through drives the world and the rest find it done. A predicting client simulates its one predicted player, which is all a client may compute.
 func _net_simulate(tick: int, delta: float) -> void:
-	var native := HsSeatWire.match_net()
-
-	if native != null:
-		native.call(&"simulate", self, tick, delta, GSFpsNetSync.timer_scale)  # perf-lint: allow dynamic_call the library is optional
+	if _work != null:
+		_work.simulate(self, tick, delta)
 
 
 ## What the simulation left this player as, onto the wire's columns, all in gs-sim. Ping, warps and whatever else only the server
