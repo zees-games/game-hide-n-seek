@@ -114,7 +114,7 @@ game/hs_client_view.gd::_drive_spectator_camera::hot_gdscript	28
 game/hs_client_view.gd::_flash_audio_ref::hot_gdscript	3
 game/hs_client_view.gd::_fly_free_camera::hot_gdscript	19
 game/hs_client_view.gd::_held::hot_gdscript	1
-game/hs_client_view.gd::_present_flashlights::hot_gdscript	35
+game/hs_client_view.gd::_present_flashlights::hot_gdscript	9
 game/hs_client_view.gd::_strength::hot_gdscript	1
 game/hs_client_view.gd::_watched_through_eyes::hot_gdscript	6
 game/hs_client_view.gd::drawn_position::hot_gdscript	3
