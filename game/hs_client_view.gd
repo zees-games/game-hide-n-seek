@@ -205,40 +205,33 @@ func _flash_audio_ref() -> GSNodeRef:
 
 ## The light on the eye follows the server's state (but not for 0.4 s after our own switch, which is shown at once); everybody else's beam, and ours when the camera is not our eye, comes from the crowd.
 func _present_flashlights() -> void:
-	var cfg := game.flashlight_conf()
-	var map_id := str(game.map_doc.get("id", ""))
+	if flash == null or not is_instance_valid(flash) or flash_crowd == null:
+		_make_flashlights()
 
+	var own_eye := not third_person and not is_spectating()
+	if _eye_light != null:
+		var _allowed: bool = _eye_light.step(flash, flash_crowd, player, game.players, camera, own_eye, str(game.map_doc.get("id", "")), _flash_msec)
+	_beams.call(&"place", game.players, player if own_eye else null, true,
+		Vector2(HsPlayer.EYE_HEIGHT, HsPlayer.BODY_CROUCH - 0.15), 0.0, flash_crowd)
+
+
+## The light on the eye and the crowd that draws everybody else's, whichever is missing.
+func _make_flashlights() -> void:
 	if flash == null or not is_instance_valid(flash):
 		flash = GSFlashlight.new()
 		flash.name = "Flashlight"
-		flash.config = cfg
+		flash.config = game.flashlight_conf()
 		flash.handle_input = false
 		flash.authoritative = false
 		flash.audio = _flash_audio_ref()
 		flash.switch_requested.connect(_on_flash_switch)
 		camera.add_child(flash)
-
-	flash.allowed = GSFlashlightRules.allowed_on(cfg, map_id)
-
 	if flash_crowd == null:
 		flash_crowd = GSFlashlightCrowd.new()
 		flash_crowd.name = "Flashlights"
-		flash_crowd.config = cfg
+		flash_crowd.config = game.flashlight_conf()
 		flash_crowd.audio = _flash_audio_ref()
 		add_child(flash_crowd)
-
-	var own_eye := not third_person and not is_spectating()
-	var lit := player.flashlight and player.is_alive() and not player.watching
-
-	if own_eye and Time.get_ticks_msec() - _flash_msec > 400:
-		flash.apply_state({"on": lit})
-	elif not own_eye:
-		flash.apply_state({"on": false})
-
-	flash_crowd.set_viewer(camera.global_position)
-
-	_beams.call(&"place", game.players, player if own_eye else null, true,
-		Vector2(HsPlayer.EYE_HEIGHT, HsPlayer.BODY_CROUCH - 0.15), 0.0, flash_crowd)
 
 
 ## Our own switch: shown at once, asked of the server (or done here, offline).

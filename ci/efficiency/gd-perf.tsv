@@ -225,9 +225,7 @@ game/hs_client_build.gd::open_taunts::dynamic_call	1
 game/hs_client_build.gd::open_taunts::string_build	1
 game/hs_client_build.gd::open_taunts::untyped_array	1
 game/hs_client_view.gd::_drive_spectator_camera::singleton_lookup	1
-game/hs_client_view.gd::_present_flashlights::alloc	2
 game/hs_client_view.gd::_present_flashlights::dynamic_call	1
-game/hs_client_view.gd::_present_flashlights::string_build	1
 game/hs_client_view.gd::_watched_through_eyes::alloc	1
 game/hs_config.gd::describe::untyped_array	1
 game/hs_config.gd::validate::string_build	3

@@ -57,6 +57,8 @@ var flash_crowd: GSFlashlightCrowd = null
 var _flash_msec := -100000
 ## Everybody's beam, placed in gs-sim.
 var _beams: RefCounted = ClassDB.instantiate(&"GSSimPlayerBeams")
+## gs-sim's `GSSimEyeLight`: our own light follows the server, and players who left lose theirs.
+var _eye_light: RefCounted = GSNativeHooks.make(&"GSSimEyeLight", "the flashlight does not follow the server")
 
 var net: GSNetManager = null
 var bridge: HsNetBridge = null
