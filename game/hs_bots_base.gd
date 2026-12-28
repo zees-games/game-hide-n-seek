@@ -5,10 +5,6 @@ const HsPlayer := preload("hs_player.gd")
 
 const CHANNEL := "hs.bots"
 
-
-## A taunt is a shout.
-const LOUD_TAUNT := 1.0
-
 ## Places surveyed: points across the walkable floor, and beside the props.
 const SURVEY_POINTS := 260
 const SURVEY_PROPS := 160
@@ -23,11 +19,6 @@ const DROP_MAX := 2.0
 ## Metres between two links along one stretch of edge (the annotator's default is 2).
 const LINK_SPACING := 6.0
 
-## A corner a bot gave up on is shunned for [constant SHUN_FOR] seconds, so it does not go straight back
-## through the doorway it could not pass.
-const SHUN_COST := 200.0
-const SHUN_FOR := 30.0
-const SHUN_RADIUS := 0.8
 ## The seeker's sweep places beside the annotator's hiding spots: a few random points on the
 ## mesh so the open floor is looked at too, after the tour.
 const SWEEP_POINTS := 120
@@ -38,93 +29,15 @@ const SWEEP_POINTS := 120
 const ENCLOSED_BONUS := 0.30
 const COVER_BONUS := 0.25
 
-## The seeker's tour before it sweeps: this many of the best hiding spots, at knowledge 1 (and
-## [constant TOUR_MIN] at 0), and every chokepoint up to [constant TOUR_CHOKES], nearest next.
-const TOUR_SPOTS := 12
-const TOUR_MIN := 4
-const TOUR_CHOKES := 4
-
-## A tour stop within this of where another seeker is going is left to that seeker.
-const TOUR_APART := 6.0
-
 ## Eye heights the quality measure's watchers stand at come from the player; this many of them.
 const QUALITY_WATCHERS := 120
 
-## A seeker this near, walking straight at the hider without having seen it, is coming to its
-## place. Out of the hider's sight line it slips away low; in it, the hider keeps still, because
-## moving is what the seeker would see. One passing any other way is let pass.
-const COMING_FROM := 12.0
-const COMING_CONE := 30.0
-
-## Where a running hider goes: out of the seeker's sight, at least this far from it, at most
-## this far from where it was.
-const FLEE_CLEAR := 12.0
-const FLEE_WITHIN := 30.0
-## A place being run to is kept while it is this much farther from the threat than the runner.
-const FLEE_KEEP := 2.0
-
-## A seeker that can see a hidden hider from nearer than this is waited out, not run from.
-const FREEZE_WITHIN := 9.0
-
-## A seeker this close is about to walk into the hider whatever it has seen: run.
-const BUMP_FROM := 2.4
-
-## How far ahead of a walking bot an open door's panel counts as in the way, and how long it
-## may spend going round one before it tries the plain path again.
+## How far ahead of a walking bot an open door's panel counts as in the way.
 const DETOUR_LOOK := 1.6
-const DETOUR_SECONDS := 4.0
-const DETOUR_AGAIN := 10.0
-
-## How long a bot may make no headway before it counts as stuck, and how far it must get from
-## where it was first stuck before that stops counting: stepping aside and back again, or a hop
-## that lands where it took off, is not headway.
-const STUCK_SECONDS := 0.6
-const STUCK_LEFT := 1.5
-
-## How near a corner a bot comes before it turns for the next one whatever is in the way.
-const CORNER_CLOSE := 0.15
-
-## How far past a doorway a body is clear of the panel's swing (a door is at most about a
-## metre wide), before it turns to shut it.
-const DOOR_CLEAR := 1.4
-
-## How long a walking bot stays within [constant STUCK_LEFT] of one spot beside an open door's
-## panel before it shuts that door (`_linger_by_door`). `headless_bots` holds the worst to 9.0 s.
-const LINGER_SHUT := 5.0
-
-## Still there this long after it first came (door would not shut, or the walk returned to the same spot): somewhere else, once.
-## Else a seeker stayed in the corner behind its open door.
-const LINGER_GIVE_UP := 8.0
-## Seconds round one spot before a goal under an open panel is dropped (`_linger_by_door`).
-const LINGER_POCKET := 2.5
-
-## How long a door that would not shut is left alone.
-const SHUT_FAILED_FOR := 10.0
-
-## A place a bot lingered at is left out of its flee goals this far around, for this long.
-## How long a seeker that gave up a goal at a door ignores the hider it was chasing.
-const CHASE_OFF_FOR := 4.0
-const AVOID_RADIUS := 4.0
-const AVOID_FOR := 20.0
-
-
-## How far off, as a share of `bot_sight`, somebody still and crouched is made out, and only whole (head and chest).
-## Tuned against `headless_bots` hider win rates; not monotonic (0.08 was worse than 0.10), so re-measure before moving it.
-const STILL_LOW_SIGHT := 0.10
-
-## Metres from the eye within which somebody is felt whichever way the bot faces: an arm's
-## length, about, past the touch's reach.
-const FELT_WITHIN := 2.0
 
 ## How fast a seeker searches, as a share of a run (1.7 m/s); chasing is a sprint. At a run the seekers
 ## searched a house in a minute. Tuned with STILL_LOW_SIGHT against `headless_bots` hider win rates.
 const SEARCH_PACE := 0.28
-
-## Seconds a hider waits after a move before it may move again for the same seeker.
-const SETTLE := 2.5
-
-## The same for a hider the beacon is giving away, which keeps moving.
-const MARKED_SETTLE := 1.0
 
 var game: Node = null
 
@@ -170,26 +83,46 @@ var _nav_radius := HsPlayer.BODY_RADIUS
 var _narrowing := false
 var _survey_at: int = 0
 
-## player id -> the bot's own state.
-var _state: Dictionary = {}
+## The stand-ins' mind, gs-sim's GSSimHideBrain: who sees whom, where everybody goes and what they press; null without it.
+var _brain: Object = null
+var _brain_tried := false
+## Whether the brain has this round's places, and which survey, mesh and mode they were of.
+var _placed := false
+var _placed_survey: String = ""
+var _placed_bake: String = ""
+var _placed_legacy := false
+## Whether a subclass of the game answers `team_of` itself.
+var _own_sides := false
+## player id -> the stream an overridden goal draws from.
+var _own_streams: Dictionary = {}
+
+## player id -> the bot's own state (mode, why, path, goal, spot...), a copy to read made anew each time.
+var _state: Dictionary:
+	get:
+		return _brain.states() if _brain != null else {}
 
 ## gs-sim's GSSimHideTick: the sounds of the last second, who hears them, the doorways and the end of the bots' tick; null without it.
 var _ears: Object = null
 var _ears_tried := false
-## What the tick's [method _listen] found, by player id: `{heard: {at, loud}, caught_at, door}`, each only when there is one.
-var _noticed: Dictionary = {}
-
 ## Doors stand-ins have shut behind them this round, for the suite.
-var doors_shut: int = 0
+var doors_shut: int:
+	get:
+		return int(_tally("doors_shut", 0))
 
-## The longest any stand-in has spent this round walking and still within [constant STUCK_LEFT]
+## The longest any stand-in has spent this round walking and still within 1.5 m
 ## of one spot beside an open door's panel (seconds), who, and where: `headless_bots` holds it
 ## down, which covers every door the rounds walk through.
-var longest_stuck: float = 0.0
+var longest_stuck: float:
+	get:
+		return float(_tally("longest_stuck", 0.0))
+var longest_stuck_at: Vector3:
+	get:
+		return _tally("longest_stuck_at", Vector3.ZERO)
+var longest_stuck_who: StringName:
+	get:
+		return StringName(_tally("longest_stuck_who", &""))
 var _door_rid_list: Array[RID] = []
 var _door_rid_doors: Object = null
-var longest_stuck_at: Vector3 = Vector3.ZERO
-var longest_stuck_who: StringName = &""
 
 ## How long the last survey took, milliseconds.
 var survey_ms: float = 0.0
@@ -198,3 +131,8 @@ var survey_ms: float = 0.0
 ## a straight line), kept so `headless_bots` can arm its checks: each must fail with this on, or it
 ## measures nothing. Never set by the game itself.
 var legacy: bool = false
+
+
+## One of the brain's running measures of the round, or [param none] without it.
+func _tally(key: String, none: Variant) -> Variant:
+	return _brain.tally().get(key, none) if _brain != null else none

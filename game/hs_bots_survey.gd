@@ -1,6 +1,8 @@
 extends "hs_bots_base.gd"
 ## The survey, the nav mesh and the per-bot bookkeeping of [HsBots] (a middle layer, split off for size); never loaded on its own.
 
+const HsMap := preload("hs_map.gd")
+
 
 func settings() -> GSBotSettings:
 	return GSBotSettings.of(game)
@@ -16,17 +18,24 @@ func dt() -> float:
 
 ## A new round or map: every bot forgets what it was doing.
 func reset() -> void:
-	_state.clear()
-	_noticed = {}
+	_placed = false
+	_own_streams.clear()
+	if _brain != null:
+		_brain.reset()
 	if _ears != null:
 		_ears.call(&"clear")  # perf-lint: allow dynamic_call (once a round)
 	_pool.clear()
-	doors_shut = 0
-	longest_stuck = 0.0
 
 
 func forget(player_id: StringName) -> void:
-	_state.erase(player_id)
+	_own_streams.erase(player_id)
+	if _brain != null:
+		_brain.forget(player_id)
+
+
+## What gs-sim says of one stand-in, a copy to read: its mode and why, its spot, goal, path and how long it has been stuck.
+func _state_of(player: HsPlayer) -> Dictionary:
+	return _brain.state_of(player.player_id) if _brain != null else {}
 
 
 ## Somebody was caught: the shout, and the new seeker standing where they were, is a sound every
@@ -344,3 +353,67 @@ func _door_rids() -> Array[RID]:
 			if body is CollisionObject3D:
 				_door_rid_list.append((body as CollisionObject3D).get_rid())
 	return _door_rid_list
+
+
+## The door set whose shut panels gs-sim holds, and how many.
+var _shut_panels_for: Object = null
+var _shut_panels := 0
+
+
+## Hands gs-sim where each door's panel is when shut, once per door set.
+func _cache_shut_panels() -> void:
+	var map: Node3D = game.get("map")
+	var doors: Object = map.get("doors") if map != null else null
+	var total := int(doors.call("count")) if doors != null else 0  # perf-lint: allow dynamic_call (one call a tick)
+	if _shut_panels_for == doors and _shut_panels == total:
+		return
+	_shut_panels_for = doors
+	_shut_panels = total
+	var at := PackedVector3Array()
+	at.resize(total)
+	for index in range(total):
+		at[index] = (doors.call("panel_transform", index, 0.0) as Transform3D).origin
+	_ears.call(&"set_panels", at)  # perf-lint: allow dynamic_call (once per door set)
+
+
+## The first few seeker spawns.
+func _seeker_starts(map: HsMap) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in range(4):
+		out.append(map.spawn("seekers", i)[0])
+	return out
+
+
+## The hiding spots as a hider sees them: out of sight first (exposure), tucked in (enclosure), best behind cover from the seekers' start
+## ([method cover_from]). Folded into `exposure` so [GSBotHiding.choose] ranks them as before; the measured share stays in `seen_exposure`.
+func _hider_pool(threats: PackedVector3Array) -> Array[Dictionary]:
+	if not _pool.is_empty() and _pool_threats == threats:
+		return _pool
+	_pool.clear()
+	_pool_threats = threats
+	var covered := {}
+	if annotations != null and not annotations.hiding.is_empty():
+		var behind := {}
+		for threat in threats:
+			for spot in annotations.cover_from(threat, threat, 1000.0, "low"):
+				behind[spot["at"]] = int(behind.get(spot["at"], 0)) + 1
+		for at: Vector3 in behind:
+			if int(behind[at]) >= threats.size():
+				covered[at] = true
+	for spot in spots:
+		var copy := spot.duplicate()
+		var raw := float(spot["exposure"])
+		copy["seen_exposure"] = raw
+		copy["covered"] = covered.has(spot["at"])
+		copy["exposure"] = clampf(raw - ENCLOSED_BONUS * float(spot.get("enclosure", 0.0)) - (COVER_BONUS if covered.has(spot["at"]) else 0.0), 0.0, 1.0)
+		_pool.append(copy)
+	return _pool
+
+
+## How fast a seeker searches: [constant SEARCH_PACE], or the map's own `seeker_pace` (0 to 1)
+## where its furniture and floors hide more than a slow search clears in a round (the converted
+## flats and restaurants: a pace of 0.28 found two of four hiders in 240 s).
+func _search_pace() -> float:
+	var doc: Dictionary = game.get("map_doc") if game != null else {}
+	var asked := float(doc.get("seeker_pace", 0.0))
+	return clampf(asked, 0.1, 1.0) if asked > 0.0 else SEARCH_PACE
