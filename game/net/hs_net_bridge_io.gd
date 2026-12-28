@@ -52,15 +52,9 @@ func ensure_game_ticked(tick: int) -> void:
 
 	_game_ticked_for = tick
 
-	for session_id in _behaviours:
-		var behaviour: HsPlayerNet = _behaviours[session_id]
-
-		# Only what a peer sent. A bot has no peer and is driven by the game itself, and an
-		# empty command applied over the top of that would stand it still.
-		if behaviour.player != null and behaviour.identity != null \
-				and behaviour.identity.owner_peer_id > 0:
-			behaviour.player.controller.apply_command(behaviour.last_move.duplicate_command())
-			behaviour.player.wants_use = behaviour.last_move.is_pressed(HsPlayer.USE_BUTTON)
+	# Only what a peer sent. A bot has no peer and is driven by the game itself, and an empty command
+	# applied over the top of that would stand it still.
+	HsSeatWire.commands(_behaviours)
 
 	game.tick_once(tick)
 
