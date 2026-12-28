@@ -2,6 +2,7 @@ extends Node3D
 
 const HsMapDoc := preload("hs_map_doc.gd")
 const HsMaterials := preload("hs_materials.gd")
+const HsNative := preload("hs_native.gd")
 
 ## A map's doors: panels a player opens and shuts with the use key.
 ## A door's pose is a pure function of the tick and the last use, `(open, since)`, so only a use is sent (`DOOR`: which, which way, the tick) and a late client poses the past correctly.
@@ -28,6 +29,8 @@ var doors: Array[Dictionary] = []
 ## panel is, what it sweeps and the bots' searches are its GSSimDoorState. Without the library the doors stand shut and nobody opens one.
 var _reach: Object = null
 var _state: Object = null
+## A subclass answers [method _is_posed] or [method fraction] itself, so it says which doors are posed, not gs-sim.
+var _own_posing := false
 
 
 func build(doc: Dictionary) -> void:
@@ -214,11 +217,23 @@ func panel_ends(index: int, f: float) -> PackedVector3Array:
 ## Poses every door for [param tick]. Cheap enough to call every tick: a door at rest is
 ## written once and skipped after.
 func pose_at(tick: int) -> void:
+	if _own_posing:
+		for index in range(doors.size()):
+			var f := fraction(index, tick)
+			if not _is_posed(index, f):
+				_pose(index, f)
+		return
 	if _state == null:
 		return
 	var due: PackedInt32Array = _state.call(&"due", tick)  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
 	for index in due:
 		_pose(index, fraction(index, tick))
+
+
+## Whether door [param index] already stands at [param f] of the way open.
+func _is_posed(index: int, f: float) -> bool:
+	var door := doors[index]
+	return door.has("posed") and is_equal_approx(float(door["posed"]), f)
 
 
 func _pose(index: int, f: float) -> void:
@@ -240,6 +255,8 @@ func native_state() -> Object:
 ## A native table of how these doors open, or none (no library or an older one, no doors).
 func _state_reset() -> void:
 	_state = null
+	_own_posing = HsNative.overridden(self, "hs_doors.gd", ["_is_posed", "fraction"], "doors' posing")
+	GSNativeHooks.moved(self, GSNativeHooks.stock(self, "hs_doors.gd"), ["_verified"], "doors", "nothing: no script answer is left to compare")
 	# Read with get(): a GameSpice Sim without the row is a parse error when it is indexed.
 	var modules: Dictionary = GSSim.MODULES  # perf-lint: allow untyped_array (gs-sim's own table)
 	if doors.is_empty() or not GSSim.has(&"door_state"):
