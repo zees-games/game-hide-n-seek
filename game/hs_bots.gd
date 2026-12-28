@@ -198,27 +198,7 @@ func _ensure_search(state: Dictionary, at: Vector3, profile: GSBotProfile) -> vo
 
 ## The nearest living hider the seeker can see; a hider marked by the game's beacon is known to every seeker.
 func _visible_prey(player: HsPlayer, at: Vector3) -> HsPlayer:
-	var native: Variant = _sight_nearest(player, at, 1, INF, true)
-	if native is bool:
-		return _visible_prey_script(player, at)
-	if sight_verify:
-		return _sight_checked_nearest(native, _visible_prey_script(player, at), "_visible_prey", player)
-	return native
-
-
-## [method _visible_prey] in script: the fallback, and what the native ask is held to.
-func _visible_prey_script(player: HsPlayer, at: Vector3) -> HsPlayer:
-	var prey: HsPlayer = null
-	var prey_d := INF
-	for other in (game.call("players_on", 1) as Array):
-		var hider := other as HsPlayer
-		if not hider.is_alive() or hider.watching or hider.caught:
-			continue
-		var d := at.distance_to(hider.controller.state.position)
-		if d < prey_d and (hider.marked or _sees(player, hider)):
-			prey_d = d
-			prey = hider
-	return prey
+	return _sight_nearest(player, at, 1, INF, true)
 
 
 ## The place a seeker is walking to: kept until reached, stale or looked at, else the next of the tour, the search, or any point.

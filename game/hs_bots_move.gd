@@ -63,35 +63,6 @@ func _heard(player: HsPlayer, side: int) -> Dictionary:
 	return best
 
 
-## Whether [param player] sees [param other]'s head or chest with its own eyes and settings. Movement draws the eye: somebody still or creeping
-## is noticed at half `bot_sight`, still and crouched only at [constant STILL_LOW_SIGHT] of it and only whole.
-func _sees(player: HsPlayer, other: HsPlayer) -> bool:
-	var profile := settings().profile
-	var sight := profile.sight
-	var v := other.controller.state.velocity
-	var crouched := other.controller.state.crouch_fraction > 0.5
-	var still_low := Vector2(v.x, v.z).length() < 0.5 and crouched
-	if Vector2(v.x, v.z).length() < 0.5:
-		sight *= STILL_LOW_SIGHT if crouched else 0.5
-	elif crouched:
-		# Creeping draws the eye less than walking.
-		sight *= 0.5
-	var eye := player.eye_position()
-	var forward := GSBotAim.direction(player.controller.state.yaw, player.controller.state.pitch)
-	var head := other.eye_position()
-	var chest := other.controller.state.position + Vector3(0.0, 0.6, 0.0)
-	# At arm's length a person is felt whichever way they face.
-	if eye.distance_to(chest) < FELT_WITHIN and _los(eye, chest):
-		return true
-	var head_seen := GSBotHiding.sees(eye, forward, profile.fov, sight, head, _los)
-	var chest_seen := GSBotHiding.sees(eye, forward, profile.fov, sight, chest, _los)
-	# Somebody keeping still and low in cover is made out only whole: a head over a sofa's back,
-	# or a body half behind a hedge, still, is passed over.
-	if still_low:
-		return head_seen and chest_seen
-	return head_seen or chest_seen
-
-
 ## Door panel origins when shut, read once per door set: the scan in `_note_doorway` runs every tick for every bot.
 var shut_panels := PackedVector3Array()
 var _shut_panels_for: Object = null
@@ -355,49 +326,23 @@ func _detour_step(player: HsPlayer, state: Dictionary, at: Vector3, corner: Vect
 ## Bits of [method GSSimBotWalk.hop_and_duck].
 const HOP_JUMP := 1
 const HOP_CROUCH := 2
-## -1 unasked: whether this gs-sim has the call and no subclass keeps a head-room ray of its own.
-var _hop_native := -1
 
-
-## The bound ray a bot sees furniture with this tick (hs_bots_sight.gd), null while the script's ray answers.
+## The bound ray a bot sees furniture with this tick (hs_bots_sight.gd), null without the library.
 # hot-script: a getter the sight layer overrides
 func _head_ray() -> Object:
 	return null
 
 
-# hot-script: once an instance, then one flag
-func _hop_batched() -> bool:
-	if _hop_native < 0:
-		_hop_native = int(_corner_walker.has_method(&"hop_and_duck")  # perf-lint: allow dynamic_call once a match
-				and not HsNative.overridden(self, "hs_bots.gd", ["_los"], "bot hop rays")  # perf-lint: allow alloc once a match
-				and not HsNative.overridden(game, "hs_game_state.gd", ["_clear_between"], "bot hop rays"))  # perf-lint: allow alloc once a match
-	return _hop_native == 1
-
-
 ## Hops at a jump-up link's foot and crouches under a low ceiling ahead.
-# hot-script: the ray and the jump links are GSSimBotWalk.hop_and_duck; the loop below only where it cannot answer
 func _hop_and_duck(command: GSFpsCommand, at: Vector3, corner: Vector3, dir: Vector3, player: HsPlayer) -> void:
 	var ray := _head_ray()
-	if ray != null and _corner_ready and _hop_batched():
-		var bits: int = _corner_walker.call(&"hop_and_duck", ray, _jump_feet, at, corner, dir, HsPlayer.BODY_HEIGHT, player.controller.state.is_grounded())  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a bot
-		if bits & HOP_JUMP != 0:
-			command.set_button(GSFpsCommand.BUTTON_JUMP, true)
-		if bits & HOP_CROUCH != 0:
-			command.set_button(GSFpsCommand.BUTTON_CROUCH, true)
+	if ray == null or not _corner_ready:
 		return
-
-	# A jump-up link (the annotator found a ledge within a body's jump): hop at its foot.
-	if corner.y - at.y > HsPlayer.BODY_STEP + 0.05 and player.controller.state.is_grounded():
-		for foot in _jump_feet:
-			if Vector2(foot.x - at.x, foot.z - at.z).length() < 1.2 and absf(foot.y - at.y) < 0.6:
-				command.set_button(GSFpsCommand.BUTTON_JUMP, true)
-				break
-
-	# A ceiling low ahead: crouch under it.
-	if dir.length() > 0.01:
-		var ahead := at + dir.normalized() * 0.6
-		if not _los(ahead + Vector3(0.0, 0.5, 0.0), ahead + Vector3(0.0, HsPlayer.BODY_HEIGHT + 0.05, 0.0)):
-			command.set_button(GSFpsCommand.BUTTON_CROUCH, true)
+	var bits: int = _corner_walker.call(&"hop_and_duck", ray, _jump_feet, at, corner, dir, HsPlayer.BODY_HEIGHT, player.controller.state.is_grounded())  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a bot
+	if bits & HOP_JUMP != 0:
+		command.set_button(GSFpsCommand.BUTTON_JUMP, true)
+	if bits & HOP_CROUCH != 0:
+		command.set_button(GSFpsCommand.BUTTON_CROUCH, true)
 
 
 ## Walks [param player] along the mesh to [param goal]. Returns true when there.

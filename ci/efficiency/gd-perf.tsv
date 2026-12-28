@@ -22,7 +22,6 @@ game/hs_bots.gd::_seek::dynamic_call	1
 game/hs_bots.gd::_tour::alloc	4
 game/hs_bots.gd::_tour_next::alloc	3
 game/hs_bots.gd::_tour_next::untyped_array	3
-game/hs_bots.gd::_visible_prey_script::dynamic_call	1
 game/hs_bots.gd::describe::untyped_array	1
 game/hs_bots.gd::describe_lines::untyped_array	1
 game/hs_bots.gd::drive::dynamic_call	4
@@ -43,7 +42,6 @@ game/hs_bots_hide.gd::_leave_sealed_spawn::alloc	2
 game/hs_bots_hide.gd::_leave_sealed_spawn::dynamic_call	4
 game/hs_bots_hide.gd::_leave_sealed_spawn::string_build	1
 game/hs_bots_hide.gd::_leave_sealed_spawn::untyped_array	1
-game/hs_bots_hide.gd::_nearest_seen_seeker_script::dynamic_call	1
 game/hs_bots_hide.gd::_note_threat::untyped_array	1
 game/hs_bots_hide.gd::_seeker_coming::untyped_array	1
 game/hs_bots_hide.gd::_watch_for_seekers::alloc	1
@@ -97,11 +95,9 @@ game/hs_bots_sight.gd::_sight_bind::alloc	1
 game/hs_bots_sight.gd::_sight_bind::dynamic_call	5
 game/hs_bots_sight.gd::_sight_bind::singleton_lookup	1
 game/hs_bots_sight.gd::_sight_bind::untyped_array	1
-game/hs_bots_sight.gd::_sight_checked_nearest::string_build	1
 game/hs_bots_sight.gd::_sight_native::dynamic_call	2
 game/hs_bots_sight.gd::_sight_nearest::dynamic_call	1
 game/hs_bots_sight.gd::_sight_sees::dynamic_call	1
-game/hs_bots_sight.gd::_sight_sees::string_build	1
 game/hs_bots_survey.gd::<members>::untyped_array	1
 game/hs_bots_survey.gd::_bake_map::alloc	3
 game/hs_bots_survey.gd::_bake_map::dynamic_call	3
@@ -139,8 +135,6 @@ game/hs_bots_survey.gd::dt::dynamic_call	1
 game/hs_bots_survey.gd::now::dynamic_call	1
 game/hs_bots_survey.gd::on_caught::untyped_array	1
 game/hs_bots_survey.gd::on_taunted::untyped_array	1
-game/hs_bots_walk.gd::_body_clear::alloc	1
-game/hs_bots_walk.gd::_body_clear::singleton_lookup	2
 game/hs_bots_walk.gd::_door_detour::alloc	5
 game/hs_bots_walk.gd::_door_detour::dynamic_call	3
 game/hs_bots_walk.gd::_door_detour::untyped_array	1
@@ -252,7 +246,6 @@ game/hs_flashlight.gd::starts_on::alloc	1
 game/hs_flashlight.gd::starts_on::untyped_array	2
 game/hs_game.gd::_apply_gravity::singleton_lookup	1
 game/hs_game.gd::_resolve_stomps::alloc	2
-game/hs_game.gd::_step::dynamic_call	1
 game/hs_game.gd::describe::untyped_array	1
 game/hs_game.gd::remove_player::dynamic_call	1
 game/hs_game_base.gd::<members>::untyped_array	1
@@ -413,7 +406,6 @@ game/hs_module_cmds.gd::_wire_vote_menu_and_events::alloc	1
 game/hs_module_cmds.gd::_wire_vote_menu_and_events::dynamic_call	3
 game/hs_module_cmds.gd::_wire_vote_menu_and_events::string_build	1
 game/hs_player.gd::describe::untyped_array	1
-game/hs_player.gd::present_body::alloc	1
 game/hs_progress.gd::<members>::untyped_array	2
 game/hs_progress.gd::_after_record::string_build	1
 game/hs_progress.gd::_rank_terms::alloc	5

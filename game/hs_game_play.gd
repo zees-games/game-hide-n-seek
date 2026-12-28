@@ -181,14 +181,14 @@ func _advance_catching(delta: float) -> void:
 			continue
 
 		if config.catches_by_touch():
-			var toucher := _judged(hider, hunting, judged, slot, false)
+			var toucher := _judged(hunting, judged, slot, false)
 
 			if toucher != null:
 				catch(hider.player_id, toucher.player_id, CAUGHT_TAG)
 				continue
 
 		if config.catches_by_sight():
-			var watcher := _judged(hider, hunting, judged, slot, true)
+			var watcher := _judged(hunting, judged, slot, true)
 
 			if watcher != null:
 				hider.watched_by = watcher.player_id

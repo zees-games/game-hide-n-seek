@@ -168,27 +168,7 @@ func _watch_for_seekers(player: HsPlayer, state: Dictionary) -> void:
 
 ## The nearest living seeker within `sight` that the hider can see, or null.
 func _nearest_seen_seeker(player: HsPlayer, at: Vector3, sight: float) -> HsPlayer:
-	var native: Variant = _sight_nearest(player, at, 2, sight, false)
-	if native is bool:
-		return _nearest_seen_seeker_script(player, at, sight)
-	if sight_verify:
-		return _sight_checked_nearest(native, _nearest_seen_seeker_script(player, at, sight), "_nearest_seen_seeker", player)
-	return native
-
-
-## [method _nearest_seen_seeker] in script: the fallback, and what the native ask is held to.
-func _nearest_seen_seeker_script(player: HsPlayer, at: Vector3, sight: float) -> HsPlayer:
-	var nearest: HsPlayer = null
-	var nearest_d := INF
-	for other in (game.call("players_on", 2) as Array):
-		var seeker := other as HsPlayer
-		if not seeker.is_alive() or seeker.watching:
-			continue
-		var d := at.distance_to(seeker.controller.state.position)
-		if d < nearest_d and d < sight and _sees(player, seeker):
-			nearest_d = d
-			nearest = seeker
-	return nearest
+	return _sight_nearest(player, at, 2, sight, false)
 
 
 ## Whether the seeker seen walking at the hider, or heard getting closer, is coming to its place. Keeps the last heard position.
