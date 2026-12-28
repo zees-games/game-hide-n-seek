@@ -5,8 +5,17 @@ extends "hs_bots_hide.gd"
 ## Nobody cheats: a bot knows another body only by seeing or hearing it, the last-hiders beacon being the one exception.
 
 
+## Steps the library takes whole: an override of one is reported, it is no longer asked.
+const MOVED: PackedStringArray = [
+	"_catch_heard_near", "_hear_steps", "_heard", "_sees", "_hop_batched", "_sight_checked_nearest", "_walk_verified",
+	"_write_detour", "_body_clear", "_pass_within", "_step_round_people", "_wants_door",
+]
+
+
 func _init(p_game: Node = null) -> void:
 	game = p_game
+	GSNativeHooks.moved(self, GSNativeHooks.stock(self, "hs_bots.gd"), MOVED, "stand-ins' senses and steps",
+		"_hide, _seek, _visible_prey or _goal_place_for")
 
 
 ## What every stand-in presses this tick. Called by the game before the bodies move.
