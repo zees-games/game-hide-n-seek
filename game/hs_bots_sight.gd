@@ -3,10 +3,7 @@ extends "hs_bots_move.gd"
 ## Bodies in sight: gs-sim's GSSimBodySight answers who sees whom ([method _sight_sees], [method _sight_nearest]) from one
 ## table written per tick ([method _sight_bind]). Without the library nobody is seen.
 
-const SIGHT_ALIVE := PERSON_ALIVE
-const SIGHT_WATCHING := PERSON_WATCHING
-const SIGHT_CAUGHT := 4
-const SIGHT_MARKED := 8
+const HsNative := preload("hs_native.gd")
 ## The chest looked for: this far over the feet.
 const SIGHT_CHEST := 0.6
 
@@ -16,12 +13,12 @@ var _sight_tried := false
 var _sight_ready := false
 ## The players of the last [method _sight_bind], for [method _sight_stale].
 var _sight_players: Dictionary = {}  # perf-lint: allow untyped_array (the game keeps its players in an untyped Dictionary)
-var _sight_eyes := PackedVector3Array()
-var _sight_looks := PackedFloat64Array()
-var _sight_velocities := PackedVector3Array()
-var _sight_crouch := PackedFloat64Array()
-var _sight_sides := PackedInt32Array()
-var _sight_bodies: Array[HsPlayer] = []
+## gs-sim's GSSimPlayerRows, which gathers the bodies.
+var _sight_rows: Object = null
+## The players of the tick by slot.
+var _sight_bodies: Array = []  # perf-lint: allow untyped_array (made by gs-sim)
+var _sight_teams_known := false
+var _sight_own_teams := false
 
 
 ## The native table and its ray, made once; none without the library.
@@ -29,7 +26,8 @@ func _sight_native() -> Object:
 	if _sight_tried:
 		return _sight_table
 	_sight_tried = true
-	if not GSSim.has(&"body_sight") or not GSSim.has(&"sight"):
+	_sight_rows = GSNativeHooks.make(&"GSSimPlayerRows", "no bot sees anybody or steps round them")
+	if _sight_rows == null or not GSSim.has(&"body_sight") or not GSSim.has(&"sight"):
 		return null
 	_sight_ray = ClassDB.instantiate(GSSim.MODULES[&"sight"])
 	_sight_table = ClassDB.instantiate(GSSim.MODULES[&"body_sight"])
@@ -56,41 +54,33 @@ func _sight_bind(players: Dictionary) -> void:
 	if layout != null:
 		mask = layout.layer_mask(&"world") | layout.layer_mask(&"prop") | layout.layer_mask(&"toy")
 	_sight_ray.call(&"bind", world.direct_space_state if world != null else null, mask, [] as Array[RID], null, null, 0, Vector3.ZERO, 0.0, 0.0)
-	var n := players.size()
-	_people_at.resize(n)
-	_people_flags.resize(n)
-	_people_index.clear()
-	_sight_eyes.resize(n)
-	_sight_looks.resize(n * 2)
-	_sight_velocities.resize(n)
-	_sight_crouch.resize(n)
-	_sight_sides.resize(n)
-	_sight_bodies.resize(n)
-	var i := 0
-	for id: StringName in players:
-		var p: HsPlayer = players[id]
-		if p.controller == null:
-			return
-		var s := p.controller.state
-		_people_at[i] = s.position
-		_sight_eyes[i] = p.eye_position()
-		_sight_looks[i * 2] = s.yaw
-		_sight_looks[i * 2 + 1] = s.pitch
-		_sight_velocities[i] = s.velocity
-		_sight_crouch[i] = s.crouch_fraction
-		_people_flags[i] = (SIGHT_ALIVE if p.is_alive() else 0) | (SIGHT_WATCHING if p.watching else 0) \
-			| (SIGHT_CAUGHT if p.caught else 0) | (SIGHT_MARKED if p.marked else 0)
-		_sight_sides[i] = int(game.call("team_of", id))
-		_people_index[p] = i
-		_sight_bodies[i] = p
-		i += 1
-	_sight_ready = bool(_sight_table.call(&"set_bodies_looking", _people_at, _sight_eyes, _sight_looks, _sight_velocities, _sight_crouch, _people_flags, _sight_sides))
+	var rows: Array = _sight_rows.call(&"bodies", players, _sight_sides(), HsPlayer)
+	if rows.is_empty():
+		return
+	_people_at = rows[0]
+	_people_flags = rows[5]
+	_sight_bodies = rows[7]
+	_people_index = rows[8]
+	_sight_ready = bool(_sight_table.call(&"set_bodies_looking", _people_at, rows[1], rows[2], rows[3], rows[4], _people_flags, rows[6]))
+
+
+## Everybody's side: the game's own table, or a game's `team_of` where it has one of its own.
+func _sight_sides() -> Dictionary:
+	if not _sight_teams_known:
+		_sight_teams_known = true
+		_sight_own_teams = HsNative.overridden(game, "hs_game_state.gd", ["team_of"], "the bots' sides")
+	if not _sight_own_teams:
+		return game.get("sides")
+	var out := {}
+	for id: StringName in _sight_players:
+		out[id] = int(game.call("team_of", id))
+	return out
 
 
 ## A body moved mid-tick: the tables are written again.
 func _sight_stale() -> void:
 	_sight_bind(_sight_players)
-	_walk_bind(_sight_players, _sight_ready)
+	_walk_bind(_sight_ready)
 
 
 func _sight_slot(player: HsPlayer) -> int:

@@ -38,7 +38,7 @@ func drive() -> void:
 
 	_listen(players)
 	_sight_bind(players)
-	_walk_bind(players, _sight_ready)
+	_walk_bind(_sight_ready)
 	var driven: Array[HsPlayer] = []
 	var commands: Array[GSFpsCommand] = []
 	var presses := PackedByteArray()

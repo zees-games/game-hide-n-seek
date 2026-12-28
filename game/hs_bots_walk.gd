@@ -17,7 +17,7 @@ const CORNER_LEVEL := 0.9
 ## The tick's people in the players' order: feet, flags (the bits above, and the sight's), and each player's slot.
 var _people_at := PackedVector3Array()
 var _people_flags := PackedInt32Array()
-var _people_index: Dictionary[HsPlayer, int] = {}
+var _people_index: Dictionary = {}  # perf-lint: allow untyped_array (made by gs-sim)
 var _walk_table: Object = null
 var _walk_tried := false
 var _walk_ready := false
@@ -31,8 +31,8 @@ var _doors_state: Object = null
 var _detour_points := PackedVector3Array()
 
 
-## Hands the tick's people to the native table before the bots are driven; [param packed] when the sight already wrote them this tick.
-func _walk_bind(players: Dictionary, packed: bool) -> void:  # perf-lint: allow untyped_array (the game keeps its players in an untyped Dictionary)
+## Hands the tick's people to the native table before the bots are driven; [param packed] when the sight wrote them this tick, without which nobody is stepped round.
+func _walk_bind(packed: bool) -> void:
 	_walk_ready = false
 	_corner_ready = false
 	_corner_bind()
@@ -43,7 +43,7 @@ func _walk_bind(players: Dictionary, packed: bool) -> void:  # perf-lint: allow 
 			var modules: Dictionary = GSSim.MODULES  # perf-lint: allow untyped_array (gs-sim's own table)
 			_walk_table = ClassDB.instantiate(modules.get(&"crowd_step", &""))
 			_walk_table.call(&"set_rules", ROUND_WITHIN, ROUND_HEIGHT, ROUND_WEIGHT)  # perf-lint: allow dynamic_call (once, when the table is made)
-	if _walk_table == null or (not packed and not _pack_people(players)):
+	if _walk_table == null or not packed:
 		return
 	_walk_ready = bool(_walk_table.call(&"load", _people_at, _people_flags, PERSON_ALIVE | PERSON_WATCHING, PERSON_ALIVE))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
 
@@ -78,22 +78,6 @@ func _doors_table(doors: Object) -> Object:
 		state.call(&"set_body", HsPlayer.BODY_RADIUS, HsPlayer.BODY_STEP + 0.1, HsPlayer.BODY_CROUCH, DETOUR_LOOK)  # perf-lint: allow dynamic_call (once a map)
 	_doors_state = state
 	return state
-
-
-func _pack_people(players: Dictionary) -> bool:  # perf-lint: allow untyped_array (the game keeps its players in an untyped Dictionary)
-	_people_at.resize(players.size())
-	_people_flags.resize(players.size())
-	_people_index.clear()
-	var i := 0
-	for id: StringName in players:
-		var p: HsPlayer = players[id]
-		if p.controller == null:
-			return false
-		_people_at[i] = p.controller.state.position
-		_people_flags[i] = (PERSON_ALIVE if p.is_alive() else 0) | (PERSON_WATCHING if p.watching else 0)
-		_people_index[p] = i
-		i += 1
-	return true
 
 
 ## `[door, points]`: two points round the free edge of the open door panel between [param at] and [param corner] (one this side, one past it),
