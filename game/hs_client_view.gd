@@ -15,46 +15,9 @@ func _watched_through_eyes() -> HsPlayer:
 	return game.players.get(StringName(game.spectate.watching(player.player_id)))
 
 
+## The spectator's camera while out, in gs-sim's `GSSimClientFrame`; whether it took the camera.
 func _drive_spectator_camera() -> bool:
-	if not is_spectating():
-		if camera.get_parent() == self:
-			_place_camera()
-
-		if hud != null:
-			hud.set_watching("")
-
-		return false
-
-	if camera.get_parent() != self:
-		camera.get_parent().remove_child(camera)
-		add_child(camera)
-		camera.current = true
-
-		if _arm != null and is_instance_valid(_arm):
-			_arm.queue_free()
-			_arm = null
-
-	# Chase and death cameras pulled out of the house by gs-spectate, given the level.
-	var manager: GSSpectatorManager = game.spectate.manager
-	if manager != null and manager.camera_world == null and game.physics != null:
-		manager.camera_world = camera.get_world_3d()
-		manager.camera_mask = game.physics.layer_mask(&"world") | game.physics.layer_mask(&"prop")
-
-	var where := game.spectate.camera_for(player.player_id)
-
-	if game.spectate.is_roaming(player.player_id):
-		where = _fly_free_camera()
-	else:
-		_free_cam = null
-
-	if where != Transform3D.IDENTITY:
-		camera.global_transform = where
-
-	if hud != null:
-		game.spectate.roam_key = _key(HsBindings.ROAM)
-		hud.set_watching(game.spectate.line_for(player.player_id))
-
-	return true
+	return _client_frame != null and _client_frame.call(&"spectator_camera", self, HsBindings.ROAM)  # perf-lint: allow dynamic_call the library is optional
 
 
 ## The free-roam key: into a free camera while out, and back onto a player from it. On a
@@ -82,43 +45,6 @@ func is_roaming() -> bool:
 		and game.spectate.is_roaming(player.player_id)
 
 
-## One frame of the free camera: the mouse turn folded in, then the movement keys. Seeded
-## from where the camera was on the first frame of a roam, so it starts where the spectator
-## looked. The pose is kept in the manager too, so a later hand-over starts from it.
-func _fly_free_camera() -> Transform3D:
-	if _free_cam == null:
-		_free_cam = GSSpectatorFreeCam.new()
-		_free_cam.rules = game.spectate_rules
-		_free_cam.seed_from(camera.global_transform)
-
-	var sens := deg_to_rad(_sampler.tunables.mouse_sensitivity) if _sampler != null else 0.0025
-	_free_cam.look(Vector2(-_roam_look.x, -_roam_look.y) * sens)
-	_roam_look = Vector2.ZERO
-
-	var move := Vector3.ZERO
-
-	if _pointer_ours() and not _covered():
-		move = Vector3(
-			_strength(&"gs_fps_right") - _strength(&"gs_fps_left"),
-			_strength(&"gs_fps_jump") - _strength(&"gs_fps_crouch"),
-			_strength(&"gs_fps_forward") - _strength(&"gs_fps_back"),
-		)
-
-	var pose := _free_cam.step(
-		move, _held(&"gs_fps_sprint"), _held(&"gs_fps_walk"), get_process_delta_time()
-	)
-	var _kept := game.spectate.manager.move_free(String(player.player_id), pose.origin, pose.basis)
-	return pose
-
-
-static func _strength(action: StringName) -> float:
-	return Input.get_action_strength(action) if InputMap.has_action(action) else 0.0
-
-
-static func _held(action: StringName) -> bool:
-	return InputMap.has_action(action) and Input.is_action_pressed(action)
-
-
 func spectate_step(direction: int) -> void:
 	if audio != null:
 		var _heard := audio.click()
@@ -136,8 +62,14 @@ func spectate_step(direction: int) -> void:
 		chat.notice(moved.error.message)
 
 
-## Everybody's figure of one frame, posed in one native call at the end of [method present_frame].
+## gs-sim's GSSimHideDraw: where everybody is drawn, their figures and their beacons, in one call a frame.
+static var _draw: Object = GSNativeHooks.make(&"GSSimHideDraw", "nobody is drawn")
+
+## The figures of player classes that draw themselves ([method HsPlayer.present_body] overridden).
 static var _figures := GSHumanoidFigureBatch.new()
+
+## Nobody's colour, then each side's ([method HsGame.side_colour]).
+static var _colours := PackedColorArray([Color(0.7, 0.7, 0.7)] + HsGame.TEAM_COLOURS)
 
 
 ## Everything a frame draws that a tick does not: the netcode's interpolation, every player in
@@ -163,37 +95,17 @@ static func present_frame(
 	if own != null and own.controller != null:
 		own.controller.set(&"render_clock", p_net.clock if networked else null)
 
-	if p_game == null:
+	if p_game == null or _draw == null:
 		return 0
 
-	var shown := 0
 	var period := p_game.config.beacon_period if p_game.config != null else 2.0
+	var drawn: Array = _draw.call(
+		&"present", p_game, p_game.players, own, watched, _figures, _colours, first_person, networked, delta, period
+	)
 
-	for key: StringName in p_game.players:
-		var body: HsPlayer = p_game.players[key]
-
-		if body == null or not is_instance_valid(body) or not body.is_inside_tree():
-			continue
-
-		var mine := body == own
-		var at := drawn_position(body, networked and not mine)
-		var colour := p_game.side_colour(p_game.team_of(key))
-		var hidden := (mine and first_person) or body == watched
-
-		if body.present_body(hidden, at, colour, _figures):
-			shown += 1
-
-		var _pinged := body.present_beacon(delta, at, mine and first_person, period)
-
+	GSHumanoidFigureBatch.animate_all(drawn[1], drawn[2], drawn[3])
 	var _posed := _figures.flush()
-	return shown
-
-
-static func drawn_position(body: HsPlayer, remote: bool) -> Vector3:
-	if remote or body.controller == null:
-		return body.global_position
-
-	return body.controller.render_state().position
+	return drawn[0]
 
 
 ## The sound manager the flashlight clicks play through, or null before audio is up.
@@ -204,50 +116,34 @@ func _flash_audio_ref() -> GSNodeRef:
 
 
 ## The light on the eye follows the server's state (but not for 0.4 s after our own switch, which is shown at once); everybody else's beam, and ours when the camera is not our eye, comes from the crowd.
-func _present_flashlights(delta: float) -> void:
-	var cfg := game.flashlight_conf()
-	var map_id := str(game.map_doc.get("id", ""))
+func _present_flashlights() -> void:
+	if flash == null or not is_instance_valid(flash) or flash_crowd == null:
+		_make_flashlights()
 
+	var own_eye := not third_person and not is_spectating()
+	if _eye_light != null:
+		var _allowed: bool = _eye_light.step(flash, flash_crowd, player, game.players, camera, own_eye, str(game.map_doc.get("id", "")), _flash_msec)
+	_beams.call(&"place", game.players, player if own_eye else null, true,
+		Vector2(HsPlayer.EYE_HEIGHT, HsPlayer.BODY_CROUCH - 0.15), 0.0, flash_crowd)
+
+
+## The light on the eye and the crowd that draws everybody else's, whichever is missing.
+func _make_flashlights() -> void:
 	if flash == null or not is_instance_valid(flash):
 		flash = GSFlashlight.new()
 		flash.name = "Flashlight"
-		flash.config = cfg
+		flash.config = game.flashlight_conf()
 		flash.handle_input = false
 		flash.authoritative = false
 		flash.audio = _flash_audio_ref()
 		flash.switch_requested.connect(_on_flash_switch)
 		camera.add_child(flash)
-
-	flash.allowed = GSFlashlightRules.allowed_on(cfg, map_id)
-
 	if flash_crowd == null:
 		flash_crowd = GSFlashlightCrowd.new()
 		flash_crowd.name = "Flashlights"
-		flash_crowd.config = cfg
+		flash_crowd.config = game.flashlight_conf()
 		flash_crowd.audio = _flash_audio_ref()
 		add_child(flash_crowd)
-
-	var own_eye := not third_person and not is_spectating()
-	var lit := player.flashlight and player.is_alive() and not player.watching
-
-	if own_eye and Time.get_ticks_msec() - _flash_msec > 400:
-		flash.apply_state({"on": lit})
-	elif not own_eye:
-		flash.apply_state({"on": false})
-
-	flash_crowd.set_viewer(camera.global_position)
-
-	for key: Variant in game.players:
-		var other: HsPlayer = game.players[key]
-		var shown := other.flashlight and other.is_alive() and not other.watching and (other != player or not own_eye)
-		flash_crowd.set_lit(key, shown)
-		if shown:
-			flash_crowd.place(key, other.eye_position(), other.aim_direction())
-
-	_flash_retain -= delta
-	if _flash_retain <= 0.0:
-		_flash_retain = 2.0
-		flash_crowd.retain(game.players.keys())
 
 
 ## Our own switch: shown at once, asked of the server (or done here, offline).

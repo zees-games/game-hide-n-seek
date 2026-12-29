@@ -55,7 +55,10 @@ var console: GSConsoleController = null
 var flash: GSFlashlight = null
 var flash_crowd: GSFlashlightCrowd = null
 var _flash_msec := -100000
-var _flash_retain := 0.0
+## Everybody's beam, placed in gs-sim.
+var _beams: RefCounted = ClassDB.instantiate(&"GSSimPlayerBeams")
+## gs-sim's `GSSimEyeLight`: our own light follows the server, and players who left lose theirs.
+var _eye_light: RefCounted = GSNativeHooks.make(&"GSSimEyeLight", "the flashlight does not follow the server")
 
 var net: GSNetManager = null
 var bridge: HsNetBridge = null
@@ -76,10 +79,23 @@ var touch: HsTouch = null
 ## The spectator's free camera while roaming, and the mouse motion not yet turned into a look.
 var _free_cam: GSSpectatorFreeCam = null
 var _roam_look: Vector2 = Vector2.ZERO
+
+## The per-frame input and camera loops, in gs-sim's `GSSimClientFrame`.
+var _client_frame: Object = _make_client_frame()
+
+
+static func _make_client_frame() -> Object:
+	var frame := GSNativeHooks.make(&"GSSimClientFrame", "the client sends no input and its cameras do not move")
+	if frame != null:
+		frame.call(&"setup", [GSFpsCommand, GSSpectatorFreeCam, GSCameraProbe])  # perf-lint: allow dynamic_call the library is optional
+	return frame
+
 var _watch_id: int = -1
 var _arm: GSCameraBoom = null
 var _fade: GSCameraFade = null
 var _rig_height: float = 0.0
+## gs-sim's camera on this client's own eyes (`GSSimEyeRig`), made on first use.
+var _eyes: RefCounted = null
 var _started_msec: int = Time.get_ticks_msec()
 
 ## The last whole second of the hide a beep was played for.

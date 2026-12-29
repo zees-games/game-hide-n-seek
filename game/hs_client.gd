@@ -378,41 +378,8 @@ func _on_death(session_id: int, _by: int, why: StringName) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# The use key, held: the game makes the press from the edge, on the server or here.
-	var use := (_pointer_ours() or touch != null) and not _covered() and InputMap.has_action(HsBindings.USE) and Input.is_action_pressed(HsBindings.USE)
-
-	if _offline:
-		if player != null:
-			player.wants_use = use
-		return
-
-	if net == null or not net.is_running() or bridge == null:
-		return
-
-	# Snapshots read since the last frame are reconciled before the clock moves: the replay runs to the clock's
-	# tick, and after `advance` that is a tick `predict_tick` has yet to simulate, so it was played twice.
-	net.flush_reconcile()
-
-	var ticks := net.clock.advance(delta)
-
-	# The clock has advanced; only the sampling waits, so the mouse does not pile up a turn
-	# behind the cover and the server sees an idle body until it lifts.
-	if _covered():
-		return
-
-	var move := _sampler.sample(delta) if _sampler != null else GSFpsCommand.new()
-	move.set_button(HsPlayer.USE_BUTTON, use)
-
-	if is_roaming():
-		# The roaming spectator flies a camera and does not walk the dead body about.
-		move.move = Vector2.ZERO
-		move.buttons = 0
-
-	for i in range(ticks):
-		if not net.clock.is_synced():
-			continue
-
-		bridge.client_tick(net.clock.input_tick() - (ticks - 1 - i), move)
+	if _client_frame != null:
+		_client_frame.call(&"input_hide_seek", self, delta, HsBindings.USE, HsPlayer.USE_BUTTON)  # perf-lint: allow dynamic_call the library is optional
 
 
 func _process(delta: float) -> void:
@@ -430,20 +397,13 @@ func _process(delta: float) -> void:
 		_present_effects(delta)
 		return
 
-	var state := player.controller.state
-	var pitch := deg_to_rad(state.pitch)
-	var yaw := deg_to_rad(state.yaw)
-	var rig: Node3D = _arm if _arm != null and is_instance_valid(_arm) else camera
-	rig.rotation = Vector3(pitch, yaw, 0.0)
-
-	var drawn := player.controller.render_state()
-	var eye_height := _rig_height
-
 	# First person follows a crouch down, as the server's eye does for the sight rule.
-	if not third_person:
-		eye_height = player.eye_position().y - state.position.y
-
-	rig.global_position = drawn.position + Vector3(0.0, eye_height, 0.0)
+	var eye_height := _rig_height if third_person else player.eye_position().y - player.controller.state.position.y
+	if _eyes == null:
+		_eyes = GSNativeHooks.make(&"GSSimEyeRig", "the camera does not follow the player")
+	if _eyes != null:
+		var rig: Node3D = _arm if _arm != null and is_instance_valid(_arm) else camera
+		var _speed: float = _eyes.call(&"place", player, rig, eye_height, Vector2.ZERO, true)  # perf-lint: allow dynamic_call the library is optional
 
 	_present_effects(delta)
 
@@ -464,7 +424,7 @@ func _present_hide() -> void:
 
 
 func _present_effects(delta: float) -> void:
-	_present_flashlights(delta)
+	_present_flashlights()
 	if audio != null:
 		audio.listen_from(camera.global_position)
 		if platform != null and platform.slide_sounds != null and audio.steps != null:

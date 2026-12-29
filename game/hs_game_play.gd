@@ -130,24 +130,6 @@ func _draw_sides() -> void:
 		GSLog.debug(CHANNEL, "seekers drawn", {"why": why})
 
 
-func _advance_phase(delta: float) -> void:
-	if phase == Phase.IDLE:
-		return
-
-	phase_elapsed += delta
-
-	match phase:
-		Phase.HIDE:
-			if phase_elapsed >= hide_limit():
-				seek_elapsed = 0.0
-				_set_phase(Phase.SEEK)
-			else:
-				_check_round(false)
-		Phase.SEEK:
-			seek_elapsed += delta
-			_check_round(true)
-
-
 ## Who is caught this tick: by a touch, by being watched, or both, as the server is set.
 ## A touch is two capsules within tag_range with no wall between (the wall test stops a tag through a partition).
 ## Being watched is a meter that drains when nobody watches, so breaking line of sight is the answer.
@@ -155,49 +137,21 @@ func _advance_catching(delta: float) -> void:
 	if phase != Phase.SEEK:
 		return
 
-	var hunting: Array[HsPlayer] = []
+	if _round == null:
+		return
 
-	for seeker in players_on(SEEKERS):
-		if seeker.is_alive() and not seeker.watching and seeker.held_until < 0.0 \
-				and not is_loading(seeker.player_id):
-			hunting.append(seeker)
+	var bound := _bind_catching()
+	var flags := 0
+	if config.catches_by_touch():
+		flags |= 1 | (4 if _own_toucher else 0)
+	if config.catches_by_sight():
+		flags |= 2 | (8 if _own_watcher else 0)
+	_round.call(&"catching", self, _player_rows if bound else null, _catch_table if bound else null, players, sides, HsPlayer, loading_fn, flags, delta / maxf(config.sight_seconds, 0.05), delta * config.sight_decay)  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a tick
 
-	var hiding := players_on(HIDERS)
-	var judged := _judge_catching(hiding, hunting)
 
-	for slot in hiding.size():
-		if phase != Phase.SEEK or _decided:
-			return
-
-		var hider := hiding[slot]
-
-		if not hider.is_alive() or hider.watching or hider.caught:
-			continue
-
-		# Behind its cover a client cannot see or run: no touch, no sight, and the meter rests.
-		# [method catch] itself stays open to an admin's hs_catch and to a fall.
-		if is_loading(hider.player_id):
-			hider.watched_by = &""
-			continue
-
-		if config.catches_by_touch():
-			var toucher := _judged(hider, hunting, judged, slot, false)
-
-			if toucher != null:
-				catch(hider.player_id, toucher.player_id, CAUGHT_TAG)
-				continue
-
-		if config.catches_by_sight():
-			var watcher := _judged(hider, hunting, judged, slot, true)
-
-			if watcher != null:
-				hider.watched_by = watcher.player_id
-				hider.sight_meter = minf(hider.sight_meter + delta / maxf(config.sight_seconds, 0.05), 1.0)
-			else:
-				hider.sight_meter = maxf(hider.sight_meter - delta * config.sight_decay, 0.0)
-
-			if hider.sight_meter >= 1.0:
-				catch(hider.player_id, hider.watched_by, CAUGHT_SIGHT)
+## GSSimHideRound found [param id] caught by [param by], by sight or by touch.
+func _catch_seen(id: StringName, by: StringName, sight: bool) -> void:
+	var _caught := catch(id, by, CAUGHT_SIGHT if sight else CAUGHT_TAG)
 
 
 ## [param id] is caught: by [param by] (a seeker, or empty for a fall), [param how] one of the
@@ -262,16 +216,8 @@ func _hold(player: HsPlayer, seconds: float) -> void:
 
 ## Lets go of every seeker whose hold has run out.
 func _advance_holds() -> void:
-	var now := _now()
-
-	for id: StringName in players:
-		var player: HsPlayer = players[id]
-
-		if player.held_until >= 0.0 and now >= player.held_until:
-			player.held_until = -1.0
-
-			if not (phase == Phase.HIDE and team_of(id) == SEEKERS):
-				var _let_go := player.controller.remove_modifier(HsController.HOLD)
+	if _round != null:
+		_round.call(&"holds", players, sides, _now(), phase == Phase.HIDE, HsController.HOLD)  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a tick
 
 
 ## Everybody's hand on the doors: a use is the use key going down in front of one, made an edge
@@ -286,20 +232,19 @@ func _advance_doors() -> void:
 
 ## The use key going down, for everybody: on a toy looked at (a ray, so only the one in the
 ## middle of the view), else on the nearest door in reach.
+## Held is held: a seeker counting with the blindfold on does not open the cupboard they are facing, and a hider just
+## caught does not shut the door on the next one.
+# hot-script: runs for a key going down; GSSimHideRound.presses makes everybody's edge
 func _advance_use() -> void:
-	for id: StringName in players:
+	if _round == null:
+		return
+
+	var pressed: Array = _round.call(&"presses", players, HsController.HOLD)  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a tick
+	if map == null:
+		return
+
+	for id: StringName in pressed:
 		var player: HsPlayer = players[id]
-		var pressed := player.wants_use and not player.use_was_held
-		player.use_was_held = player.wants_use
-
-		if not pressed or not player.is_alive() or player.watching or map == null:
-			continue
-
-		# Held is held: a seeker counting with the blindfold on does not open the cupboard
-		# they are facing, and a hider just caught does not shut the door on the next one.
-		if player.controller.has_modifier(HsController.HOLD):
-			continue
-
 		var toy := toy_aimed(player)
 
 		if toy >= 0:
@@ -382,22 +327,6 @@ func use_toy(index: int, by: StringName) -> bool:
 	return map.toys.use(index, player.eye_position(), player.aim_direction())
 
 
-## This tick's walkers against the toys, one row each, kept between ticks.
-var _push_feet := PackedVector3Array()
-var _push_velocities := PackedVector3Array()
-var _push_radii := PackedFloat64Array()
-var _push_heights := PackedFloat64Array()
-
-
-## The rows gathered this tick, in one native call; one by one with a gs-props that has no `push_all`.
-func _push_rows(box: GSPropBodyBox) -> void:
-	if box.has_method(&"push_all"): # perf-lint: allow dynamic_call one a tick; gs-props before API 15 has no push_all
-		var _pushed: int = box.call(&"push_all", _push_feet, _push_velocities, _push_radii, _push_heights) # perf-lint: allow dynamic_call one a tick
-		return
-	for i in _push_feet.size():
-		var _pushed := box.push_from(_push_feet[i], _push_velocities[i], _push_radii[i], _push_heights[i])
-
-
 ## Everybody against the toys this tick, after they moved: a walk into a ball pushes it, weight
 ## on a see-saw tips it, and then the box's own tick (the awake cap, the lost sent home). A
 ## person is not a rigid body, so this is how one touches a toy at all. Server side.
@@ -405,26 +334,10 @@ func _advance_toys(delta: float) -> void:
 	if map == null or map.toys == null or not authoritative:
 		return
 
-	_push_feet.clear()
-	_push_velocities.clear()
-	_push_radii.clear()
-	_push_heights.clear()
-	for id: StringName in players:
-		var player: HsPlayer = players[id]
-
-		if not player.is_alive() or player.watching:
-			continue
-
-		var state := player.controller.state
-		var _f := _push_feet.push_back(state.position)
-		var _v := _push_velocities.push_back(state.velocity)
-		var _r := _push_radii.push_back(HsPlayer.BODY_RADIUS)
-		var _h := _push_heights.push_back(player.hull_height())
-
-		if state.mode == GSFpsState.Mode.GROUND:
-			var _bore := map.toys.stand_on(state.position, PERSON_MASS)
-
-	_push_rows(map.toys)
+	if _player_rows != null:
+		var rows: Array = _player_rows.call(&"walkers", players, HsPlayer, GSFpsState.Mode.GROUND, false)  # perf-lint: allow dynamic_call one a tick
+		var _bore := map.toys.stand_all(rows[4], PERSON_MASS)
+		var _pushed := map.toys.push_all(rows[0], rows[1], rows[2], rows[3])
 	map.toys.advance(delta)
 
 
@@ -470,11 +383,14 @@ func _advance_flashlights() -> void:
 	if not authoritative:
 		return
 
-	for id: StringName in players:
+	if _round == null:
+		return
+
+	var unlit: Array = _round.call(&"unlit", players)  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a tick
+	for id: StringName in unlit:
 		var player: HsPlayer = players[id]
-		if not player.flashlight_ready:
-			player.flashlight_ready = true
-			player.flashlight = HsFlashlight.starts_on(flashlight_conf(), str(map_doc.get("id", "")), map_doc)
+		player.flashlight_ready = true
+		player.flashlight = HsFlashlight.starts_on(flashlight_conf(), str(map_doc.get("id", "")), map_doc)
 
 
 ## A living player switches their light, on any side. Refused where the map or the config disallows it. Server side.
@@ -527,33 +443,29 @@ func taunt(id: StringName, taunt_id: StringName = &"") -> bool:
 
 
 ## Every hider standing still too long, made to taunt; and the meter on the way there.
+# hot-script: runs for a taunt made; GSSimHideRound.taunts watches everybody
 func _advance_taunts() -> void:
-	if taunts == null or phase != Phase.SEEK:
+	if taunts == null or phase != Phase.SEEK or _round == null:
 		return
 
 	var now := _now()
+	var due: Array = _round.call(&"taunts", players, sides, taunts, now, config.show_taunt_meter, taunts.get_script() == GSPropTaunts)  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a tick
 
-	for player in players_on(HIDERS):
-		if not player.is_alive() or player.watching:
+	for id: StringName in due:
+		var player: HsPlayer = players[id]
+		var played := taunts.taunt(id, now, &"", true, _tick + int(player.entity_id % 997))
+
+		if played.is_empty():
 			continue
 
-		taunts.observe(player.player_id, player.controller.state.position, now)
-		player.taunt_meter = taunts.meter(player.player_id, now) if config.show_taunt_meter else 0.0
+		player.points += int(played["points"])
+		player.taunting_id = played["id"]
 
-		if taunts.due(player.player_id, now):
-			var played := taunts.taunt(player.player_id, now, &"", true, _tick + int(player.entity_id % 997))
+		if progress != null:
+			progress.on_taunted(id, true)
 
-			if played.is_empty():
-				continue
-
-			player.points += int(played["points"])
-			player.taunting_id = played["id"]
-
-			if progress != null:
-				progress.on_taunted(player.player_id, true)
-
-			taunted.emit(player.player_id, played["id"], true)
-			bots.on_taunted(player.player_id)
+		taunted.emit(id, played["id"], true)
+		bots.on_taunted(id)
 
 
 ## The last hiders given away: everybody still hidden is marked once few enough are left or
@@ -573,27 +485,25 @@ func _advance_beacons() -> void:
 			_beacon_since = seek_elapsed
 		on = fmod(seek_elapsed - _beacon_since, config.beacon_every) < config.beacon_reveal
 
-	for player in players_on(HIDERS):
-		player.marked = on and player.is_alive() and not player.watching
+	if _round != null:
+		_round.call(&"mark", players, sides, on)  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a tick
 
 
 ## Somebody below the map has fallen. A height test, not a trigger volume: something falling
 ## fast crosses a thin trigger between two ticks without ever being inside it.
+# hot-script: runs for somebody who fell; GSSimHideRound.fallen looks at everybody
 func _watch_world() -> void:
-	if map == null or map.doc.is_empty():
+	if map == null or map.doc.is_empty() or _round == null:
 		return
 
-	for id: StringName in players:
+	var fallen: Array = _round.call(&"fallen", players, map.kill_height())  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a tick
+
+	for id: StringName in fallen:
 		var player: HsPlayer = players[id]
-
-		if not player.is_alive() or player.watching:
-			continue
-
-		if player.controller.state.position.y < map.kill_height():
-			var fall := GSDamage.make(0, player.entity_id, player.health.max_health * 10.0, null)
-			fall.tick = _tick
-			fall.context = {"why": DIED_FELL}
-			var _applied := combat.apply_damage(fall)
+		var fall := GSDamage.make(0, player.entity_id, player.health.max_health * 10.0, null)
+		fall.tick = _tick
+		fall.context = {"why": DIED_FELL}
+		var _applied := combat.apply_damage(fall)
 
 
 ## A fall is not the end of anybody here. A hider who falls while the seekers are out is

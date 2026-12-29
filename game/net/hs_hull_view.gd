@@ -41,12 +41,9 @@ func record(tick: int) -> void:
 	var config: Object = _game.combat.config if _game.combat != null else null
 	var max_rewind_sec: float = config.max_rewind_ms / 1000.0 if config != null else 1.0
 	view.capacity = ceili(max_rewind_sec * float(_game.tick_rate)) + 4
-	var positions := {}
-
-	for id: StringName in _game.players:
-		positions[id] = (_game.players[id] as HsPlayer).controller.state.position
-
-	view.record(tick, positions)
+	var round_tick: Object = _game._round
+	if round_tick != null:
+		view.record(tick, round_tick.call(&"feet", _game.players))  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a tick
 
 
 ## Client, building a command for [param tick]: the lag and bracket as this client draws the others now, kept on [param mine] (its own behaviour) for the predicted step. Leaves none when the rules are off or the interpolator is not running yet.

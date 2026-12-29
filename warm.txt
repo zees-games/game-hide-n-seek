@@ -611,11 +611,7 @@ game/hs_avatars.gd
 game/hs_bindings.gd
 game/hs_bots.gd
 game/hs_bots_base.gd
-game/hs_bots_hide.gd
-game/hs_bots_move.gd
-game/hs_bots_sight.gd
 game/hs_bots_survey.gd
-game/hs_bots_walk.gd
 game/hs_catalogue.gd
 game/hs_client.gd
 game/hs_client_base.gd

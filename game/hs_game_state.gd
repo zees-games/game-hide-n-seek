@@ -12,7 +12,9 @@ var stomp: GSStomp = GSStomp.new()
 var _pre_vy: Dictionary = {}
 ## Lag-compensated hulls (`mp_solidplayers_unlag`): an `HsHullView`, set by a netcode bridge on both ends; null with no network, where nothing is lagged. Its rewind moves the bodies in `players`.
 var hull_view: RefCounted = null
-var _stomp_hulls: Array = []  # scratch for _resolve_stomps, cleared each call
+## gs-sim's GSSimHideRound: the loops over everybody in a tick (catching, holds, the use key, taunts, beacons, falls, the
+## start of the walk); null without it.
+var _round: Object = GSNativeHooks.make(&"GSSimHideRound", "nobody moves, nobody is caught and nobody taunts")
 ## The ambience cvars (`hs_ambient*`): bound by the module (REPLICATED), followed by a client through its link.
 var ambient_rules: GSAmbienceRules = HsAmbience.make_rules()
 
@@ -99,6 +101,9 @@ var bots: HsBots = HsBots.new(self)
 const BOT_NAMES := ["Pip", "Moss", "Juniper", "Quill", "Basil", "Wren", "Clover", "Sorrel", "Fern", "Rowan", "Hazel", "Linden"]
 
 
+static var _who: RefCounted = GSNativeHooks.make(&"GSSimSides", "nobody is counted on a side")
+
+
 func _decision() -> Dictionary:
 	return {"decided": _decided, "winner": _winner}
 
@@ -170,11 +175,8 @@ func side_colour(side: int) -> Color:
 
 func players_on(side: int) -> Array[HsPlayer]:
 	var out: Array[HsPlayer] = []
-
-	for id: StringName in players:
-		if int(sides.get(id, 0)) == side:
-			out.append(players[id])
-
+	if _who != null:
+		out.assign(_who.on(players, sides, side))
 	return out
 ## Whether a player's client is still behind its loading cover: `func(player_key: StringName) -> bool`.
 ## Unset (offline, a suite, a bot) nobody is loading; a covered client is neither caught nor drawn
@@ -194,13 +196,7 @@ func alive_on(side: int) -> int:
 		if side == SEEKERS and remote_seekers >= 0:
 			return remote_seekers
 
-	var total := 0
-
-	for player in players_on(side):
-		if player.is_alive() and not player.watching:
-			total += 1
-
-	return total
+	return _round.call(&"left", players, sides, side) if _round != null else 0  # perf-lint: allow dynamic_call gs-sim is asked by name; one call a question
 
 
 func sides_are_playable() -> bool:
@@ -462,25 +458,14 @@ func round_limit() -> float:
 	return minf(asked, config.round_seconds) if asked > 0.0 else config.round_seconds
 
 
+## The phase clock and the round check, which run every tick, are gs-sim's.
+static var _clock: RefCounted = GSNativeHooks.make(&"GSSimRoundClock", "no round moves on")
+
+
 ## Last side standing, or the clock. [param seeking] is whether the clock counts yet.
 func _check_round(seeking: bool) -> void:
-	var hiders_left := alive_on(HIDERS)
-	var seekers_left := alive_on(SEEKERS)
-
-	if hiders_left == 0 and seekers_left == 0:
-		_decide(0, "nobody is left")
-	elif hiders_left == 0:
-		_decide(SEEKERS, "the seekers found everybody" if seeking else "nobody was hiding")
-	elif seekers_left == 0:
-		_decide(HIDERS, "the seekers are gone" if players_on(SEEKERS).size() > 0 else "nobody was seeking")
-	elif seeking and seek_elapsed >= round_limit():
-		match config.timeout_winner:
-			HIDERS:
-				_decide(HIDERS, "time: %d stayed hidden" % hiders_left)
-			SEEKERS:
-				_decide(SEEKERS, "time: the seekers hold the map")
-			_:
-				_decide(0, "time")
+	if _clock != null:
+		_clock.hide_seek_check(self, seeking, _round, MAP_TUNING)
 
 
 func _decide(winner: int, why: String) -> void:

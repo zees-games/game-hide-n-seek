@@ -47,117 +47,27 @@ func _on_spectate_changed(player_id: String) -> void:
 
 
 func ensure_game_ticked(tick: int) -> void:
-	if _game_ticked_for == tick or game == null:
-		return
+	var native := HsSeatWire.match_net()
 
-	_game_ticked_for = tick
-
-	for session_id in _behaviours:
-		var behaviour: HsPlayerNet = _behaviours[session_id]
-
-		# Only what a peer sent. A bot has no peer and is driven by the game itself, and an
-		# empty command applied over the top of that would stand it still.
-		if behaviour.player != null and behaviour.identity != null \
-				and behaviour.identity.owner_peer_id > 0:
-			behaviour.player.controller.apply_command(behaviour.last_move.duplicate_command())
-			behaviour.player.wants_use = behaviour.last_move.is_pressed(HsPlayer.USE_BUTTON)
-
-	game.tick_once(tick)
-
-	# Every player's feet after this tick, for the next ticks' rewinds.
-	game.hull_view.record(tick)
+	if native != null:
+		native.call(&"ensure_ticked", self, tick)  # perf-lint: allow dynamic_call the library is optional
 
 
 func client_tick(tick: int, command: GSFpsCommand) -> void:
-	if net == null or net.is_server or game == null:
-		return
+	var native := HsSeatWire.match_net()
 
-	_tick = tick
-
-	var packet := HsNetCommand.new()
-	packet.tick = tick
-	packet.delta = net.clock.tick_duration()
-	packet.move = command if command != null else GSFpsCommand.new()
-
-	# Into the local history BEFORE predicting: reconciliation replays it. A tick already sent (the clock stepped back) keeps
-	# its first command, which is the one the server took, so the prediction runs on that one too, not on today's sample.
-	var kept := net.local_inputs().peek(tick) as HsNetCommand
-	if kept != null:
-		packet = kept
-	else:
-		game.hull_view.fill(packet, tick, null)
-		net.local_inputs().push(packet)
-
-	# The behaviour simulates from `last_move` on a fresh tick and on a replayed one alike —
-	# the predictor's replay sets it through `_net_apply_input`, and this is the fresh tick's
-	# equivalent.
-	var mine: HsPlayerNet = _behaviours.get(local_player_id)
-
-	if mine != null:
-		mine.last_move = packet.move
-		mine.last_view_q = packet.view_lag_q
-		mine.last_view_back = packet.view_back
-		mine.last_view_span = packet.view_span
-		mine.last_view_tick = tick
-
-	# One predicted player, and nothing else: everybody else is drawn from snapshots. The
-	# doors first, posed for this tick, because the player is predicted against them.
-	if _client_ticked_for != tick:
-		_client_ticked_for = tick
-
-		if game.map != null and game.map.doors != null:
-			game.map.doors.pose_at(tick)
-
-		# Through the predictor, which remembers each tick: a snapshot can only skip its replay when the tick it describes was remembered.
-		net.predict_tick(tick, packet)
-
-		# The clock a client shows, advanced between the twice-a-second messages that
-		# correct it. Without this the round timer ticks in half-second steps.
-		game.phase_elapsed += net.clock.tick_duration()
-
-		if game.phase == HsGame.Phase.SEEK:
-			game.seek_elapsed += net.clock.tick_duration()
-
-	# Sent after predict_tick, which neutralises the command in place under the prediction hold: sent first, the server ran the
-	# live command while every replay ran the held one, and the two drifted apart by a few centimetres a snapshot.
-	if link != null:
-		var payload := net.encode_ack()
-		var writer := GSNetWriter.new()
-		GSNetInput.write_batch(writer, _input_copies(packet))
-		payload.append_array(writer.to_bytes())
-		link.send_input(payload)
+	if native != null:
+		native.call(&"client_tick", self, tick, command if command != null else GSFpsCommand.new(), INPUT_COPIES, HsGame.Phase.SEEK)  # perf-lint: allow dynamic_call the library is optional
 
 
 
 func receive_input(peer_id: int, payload: PackedByteArray) -> GSResult:
-	if net == null or not net.is_server:
-		return GSResult.fail(GSError.CODE_FORBIDDEN, "Only the server takes input.")
+	var native := HsSeatWire.match_net()
 
-	if not _player_of_peer.has(peer_id):
-		return GSResult.fail(GSError.CODE_FORBIDDEN, "That peer has no player.")
+	if native == null:
+		return GSResult.fail(GSError.CODE_FORBIDDEN, "No native match code.")
 
-	if payload.size() <= ACK_BYTES:
-		return GSResult.fail(GSError.CODE_PARSE, "Input packet is too short.")
-
-	net.receive_ack_payload(peer_id, payload.slice(0, ACK_BYTES))
-
-	# A batch: this tick's command and the ones before it (see [constant INPUT_COPIES]).
-	# Copies of ticks already simulated are skipped rather than pushed, or each would count
-	# as a late input; the packet's own tick is always pushed, so a late one still counts.
-	var batch := GSNetInput.read_batch(
-		GSNetReader.new(payload.slice(ACK_BYTES)),
-		func() -> GSNetInput: return HsNetCommand.new()
-	)
-	if batch.is_empty():
-		return GSResult.fail(GSError.CODE_PARSE, "Input packet carries no command.")
-	var buffer := net.input_buffer_for(peer_id)
-	var newest := batch[batch.size() - 1]
-	var pushed := GSResult.success(false)
-	for input in batch:
-		if input != newest and input.tick <= buffer.last_consumed_tick():
-			continue
-		pushed = buffer.push(input)
-	return pushed
+	return native.call(&"receive_input", net, _player_of_peer, peer_id, payload, ACK_BYTES)  # perf-lint: allow dynamic_call the library is optional
 
 
 ## Text for one player: a refusal, a rate limit, a command's reply. Sent to the one person who asked, because
