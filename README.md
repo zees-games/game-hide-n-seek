@@ -128,7 +128,7 @@ There is a small practice house built in, plus the maps from [hide-n-seek-maps](
 
 ## Running a server
 
-Every field of the game's configuration (`game/hs_config.gd`) is an `hs_<field>` cvar, a key in `cfg/game/game-hide-n-seek/config/game.yml`, and a setting in the workbench (F9 in a debug build). Set them in the server config, on the command line, or live from the console. Most take effect from the next round. All values below are defaults.
+Every field of the game's configuration (`game/hs_config.gd`) is an `hs_<field>` cvar, a key in one of `cfg/game/game-hide-n-seek/config_<group>/game.yml` (`config_round`, `config_catching`, `config_maps`, `config_players`, `config_watching`), and a setting in the workbench (F9 in a debug build). Set them in the server config, on the command line, or live from the console. Most take effect from the next round. All values below are defaults.
 
 | Cvar | Default | What it does |
 | --- | --- | --- |
