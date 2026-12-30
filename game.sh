@@ -36,7 +36,7 @@
 GAME_NAME="Hide & Seek"
 PACK="hideseek"
 EXTRA_PACKS="hideseek_maps:hide-n-seek-maps"
-SUITES="headless_touch headless_config headless_workbench headless_mapcfg headless_run headless_maps headless_mapdrop headless_climb headless_bots headless_net dedicated headless_workshop headless_native_motor headless_native_sight headless_native_walk headless_avatars headless_sim_host"
+SUITES="headless_touch headless_config headless_workbench headless_mapcfg headless_run headless_maps headless_mapdrop headless_climb headless_bots headless_net dedicated headless_workshop headless_native_motor headless_avatars headless_sim_host"
 # --------------------------------------------------------------------------------
 
 set -uo pipefail

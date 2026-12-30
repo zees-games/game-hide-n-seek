@@ -459,7 +459,7 @@ func remove_player(player_id: StringName) -> void:
 	players.erase(player_id)
 	_rows.reseat()
 	sides.erase(player_id)
-	bots.forget(player_id)
+	bots.clear_stand_in(player_id)
 	_to_respawn.erase(player_id)
 
 	if taunts != null:
@@ -467,7 +467,7 @@ func remove_player(player_id: StringName) -> void:
 
 	player.queue_free()
 	if block_rules != null:
-		block_rules.call(&"forget", player_id)
+		block_rules.forget(player_id)
 	apply_pass_through()
 
 	if spectate != null:
@@ -504,58 +504,37 @@ func tick_once(tick: int) -> void:
 
 ## After everybody moved: a player who came down onto another's head hurts them (cvars `sv_stomp*`, off by
 ## default), and bounces. Server-side; a client sees the health arrive.
-# hot-script: damage rules on a tick with a fall; GSSimStompPairs finds who is near
+# native-twin: GSSimHideRound.resolve_stomps
 func _resolve_stomps() -> void:
-	if _pre_vy.is_empty() or not authoritative or not stomp.rules.enabled or combat == null or phase == Phase.IDLE:
+	if _round != null:
+		_round.resolve_stomps(self, _pre_vy, HsPlayer, GSStomp)
+
+
+## [param player] came down on [param victim_id]: the damage, and the bounce when it was taken.
+func _on_stomped(player: HsPlayer, victim_id: int) -> void:
+	if not player.is_alive():
 		return
 
-	var hulls := _stomp_hulls
-	hulls.clear()
+	var state: GSFpsState = player.controller.state
+	var hit := GSDamage.make(player.entity_id, victim_id, stomp.amount(), null)
+	hit.tick = _tick
+	hit.point = state.position
+	hit.context = {"why": &"stomp", "ignores_teams": true}
+	var _applied := combat.apply_damage(hit)
 
-	for id: StringName in players:
-		var other: HsPlayer = players[id]
-
-		if other.is_alive() and not other.watching and other.controller != null:
-			hulls.append({"id": other.entity_id, "feet": other.controller.state.position,
-				"height": other.hull_height(), "radius": other.controller.tunables.radius, "team": -1})
-
-	var near := _rows.stomp_near(hulls, _pre_vy)
-
-	for id: StringName in _pre_vy:
-		var player: HsPlayer = players[id]
-
-		if not player.is_alive():
-			continue
-
-		var state: GSFpsState = player.controller.state
-		var victim_id := stomp.find(player.entity_id, state.position, player.controller.tunables.radius,
-			-float(_pre_vy[id]), -1, near.get(id, hulls), _tick, tick_rate)
-
-		if victim_id == 0:
-			continue
-
-		var hit := GSDamage.make(player.entity_id, victim_id, stomp.amount(), null)
-		hit.tick = _tick
-		hit.point = state.position
-		hit.context = {"why": &"stomp", "ignores_teams": true}
-		var _applied := combat.apply_damage(hit)
-
-		if hit.refused:
-			continue
-
-		if stomp.rules.bounce > 0.0:
-			state.velocity.y = stomp.rules.bounce
+	if not hit.refused and stomp.rules.bounce > 0.0:
+		state.velocity.y = stomp.rules.bounce
 
 
 func _step(delta: float) -> void:
 	_respawn_the_fallen()
-	_advance_phase(delta)
+	if _clock != null:
+		_clock.hide_seek(self, delta, _round, MAP_TUNING)
 	_advance_holds()
 	_drive_bots()
 	_advance_use()
 	_advance_doors()
 
-	_pre_vy.clear()
 	_move_players(delta)
 	_resolve_stomps()
 
@@ -602,8 +581,8 @@ func describe() -> Dictionary:
 ## Everybody alive and in play moves: one native loop (hs_rows.gd), or each in turn here.
 # hot-script: the loop below runs only where the native rows cannot (an older addon or gs-sim, a subclass's own step)
 func _move_players(delta: float) -> void:
-	if _rows.ready(players):
-		_rows.tick(_tick, delta, _pre_vy)
+	if _round != null and _rows.ready(players):
+		_rows.tick(_round, _tick, delta, _pre_vy)
 		return
 
 	for id: StringName in players:

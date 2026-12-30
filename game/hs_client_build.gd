@@ -9,6 +9,9 @@ const CHANNEL := "hs.client"
 var ragdolls: GSPlayerRagdolls = null
 
 
+static var _who: RefCounted = GSNativeHooks.make(&"GSSimSides", "the camera fades no other player's body")
+
+
 func _build_ragdolls() -> void:
 	ragdolls = GSPlayerRagdolls.new()
 	ragdolls.name = "Ragdolls"
@@ -175,14 +178,7 @@ func toggle_view() -> void:
 
 ## Everybody but this player, for the camera fade.
 func _other_players() -> Array:
-	var out: Array = []
-	if game == null:
-		return out
-	for id in game.players:
-		var other: Node3D = game.players[id]
-		if other != player and is_instance_valid(other):
-			out.append(other)
-	return out
+	return _who.others(game.players, player) if game != null and _who != null else []
 
 
 ## The server changed `mp_forceview`: the view it allows now.

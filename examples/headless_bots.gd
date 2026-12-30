@@ -383,8 +383,8 @@ func _trace_line(game: HsGame) -> void:
 		var st: Dictionary = game.bots._state.get(id, {})
 		line += "  %s%s%s %s" % [id.substr(3), "S" if game.team_of(id) == HsGame.SEEKERS else "h", String(st.get("mode", "")).substr(0, 4),
 			str(Vector2(p.controller.state.position.x, p.controller.state.position.z).snapped(Vector2.ONE))]
-		if game.team_of(id) == HsGame.SEEKERS and not (st.get("goal_place", {}) as Dictionary).is_empty():
-			var g: Vector3 = st["goal_place"]["at"]
+		if game.team_of(id) == HsGame.SEEKERS and not (st.get("path", PackedVector3Array()) as PackedVector3Array).is_empty():
+			var g: Vector3 = st["goal"]
 			line += "->%s" % str(Vector2(g.x, g.z).snapped(Vector2.ONE))
 	print(line)
 

@@ -7,6 +7,7 @@ const HsEvents := preload("hs_events.gd")
 const HsNetCommand := preload("hs_net_command.gd")
 const HsNetLink := preload("hs_net_link.gd")
 const HsPlayerNet := preload("hs_player_net.gd")
+const HsSeatWire := preload("hs_seat_wire.gd")
 const HsInterest := preload("hs_interest.gd")
 const HsHullView := preload("hs_hull_view.gd")
 const HsRequest := preload("hs_request.gd")
@@ -353,15 +354,6 @@ func _clock_body() -> PackedByteArray:
 		game.alive_on(HsGame.SEEKERS),
 		game.sides_are_playable()
 	)
-
-
-## [param packet] and the commands before it from the local replay history, oldest first,
-## for one input packet. See [constant INPUT_COPIES].
-func _input_copies(packet: GSNetInput) -> Array:
-	var batch: Array = Array(net.local_inputs().recent(INPUT_COPIES, packet.tick - 1))
-	batch = batch.slice(maxi(0, batch.size() - (INPUT_COPIES - 1)))
-	batch.append(packet)
-	return batch
 
 
 func _join_body(session_id: int) -> PackedByteArray:

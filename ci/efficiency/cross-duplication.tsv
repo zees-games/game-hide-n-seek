@@ -9,7 +9,6 @@ examples/headless_net.gd	95
 examples/headless_net_base.gd	33
 examples/headless_run_client.gd	35
 game/hs_avatars.gd	50
-game/hs_bots_walk.gd	31
 game/hs_catalogue.gd	30
 game/hs_client_build.gd	32
 game/hs_client_view.gd	69

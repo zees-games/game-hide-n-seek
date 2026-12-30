@@ -277,30 +277,8 @@ func _on_world_rebuilt() -> void:
 
 
 func server_tick(tick: int) -> void:
-	_tick = tick
-	_game_ticked_for = -1
-
-	if net != null:
-		# The toys where the physics left them, before the snapshot goes.
-		for behaviour: GSGameToyNet in _toy_nets:
-			behaviour.pull()
-
-		_in_server_tick = true
-		net.server_tick(tick)
-		_in_server_tick = false
-
-		for net_id in _unregistered_in_tick:
-			if not net.registry.has(net_id):
-				net.history.forget(net_id)
-
-		_unregistered_in_tick.clear()
-
-	# Belt and braces: `net.server_tick` drives the entities and the first player behaviour calls `ensure_game_ticked`, but a server with nobody
-	# on it has no behaviours, and a world that ticked only with players would stop its round clock between them.
-	ensure_game_ticked(tick)
-
-	if tick % CLOCK_EVERY == 0:
-		_broadcast(HsEvents.Kind.CLOCK, _clock_body())
+	if HsSeatWire.net != null:
+		HsSeatWire.net.server_tick(self, tick, CLOCK_EVERY, HsEvents.Kind.CLOCK)
 
 
 

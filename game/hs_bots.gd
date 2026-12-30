@@ -1,344 +1,160 @@
-extends "hs_bots_hide.gd"
+extends "hs_bots_survey.gd"
 
 ## The stand-ins: hiders that hide and seekers that search, on gs-bot's settings. The map is surveyed once in `_prepare`
-## (GSBotNav mesh, GSBotHiding.survey scoring places by sight lines); a hider picks a hidden place apart from the others, a seeker searches with GSBotSearch.
+## (GSBotNav mesh, GSBotHiding.survey scoring places by sight lines); what each does with it, every tick, is gs-sim's GSSimHideBrain.
 ## Nobody cheats: a bot knows another body only by seeing or hearing it, the last-hiders beacon being the one exception.
+
+const HsNative := preload("hs_native.gd")
+
+## The decisions a subclass may take over: each is asked when, and only when, it is overridden.
+const HOOKS: PackedStringArray = ["_hide", "_seek", "_visible_prey", "_goal_place_for"]
+
+## The answer of a stock seeker, whose place is worked out in gs-sim.
+const NO_PLACE := {}
+
+## Steps the library takes whole: an override of one is reported, it is no longer asked.
+const MOVED: PackedStringArray = [
+	"_catch_heard_near", "_hear_steps", "_heard", "_sees", "_hop_batched", "_sight_checked_nearest", "_walk_verified",
+	"_write_detour", "_body_clear", "_pass_within", "_step_round_people", "_wants_door",
+	"_legacy", "_ensure_search", "_look_while_searching", "_tour", "_tour_next", "_listen", "_finish", "_walk_to", "_look", "_unstick",
+	"_hop_and_duck", "_next_corner", "_detour_step", "_door_detour", "_find_detour", "_sidestep_side", "_through_doorway",
+	"_note_doorway", "_shut_door", "_open_from_clear", "_plan_open_from_clear", "_plan_shut_from_clear", "_linger_by_door",
+	"_give_up_goal", "_pick_spot", "_leave_sealed_spawn", "_note_threat", "_watch_for_seekers", "_nearest_seen_seeker",
+	"_seeker_coming", "_flee_spot_for", "_walkable_away", "_sight_nearest", "_sight_sees",
+]
+
+## Whether any of [constant HOOKS] is overridden, and which of the two a stock [method _seek] asks for.
+var _hooked := false
+var _asks_prey := false
+var _asks_place := false
+
+
+static var _who: RefCounted = GSNativeHooks.make(&"GSSimSides", "no stand-in plays")
 
 
 func _init(p_game: Node = null) -> void:
 	game = p_game
+	GSNativeHooks.moved(self, GSNativeHooks.stock(self, "hs_bots.gd"), MOVED, "stand-ins' senses and steps",
+		"_hide, _seek, _visible_prey or _goal_place_for")
 
 
-## What every stand-in presses this tick. Called by the game before the bodies move.
+## What every stand-in presses this tick: one call to gs-sim. Called by the game before the bodies move.
 func drive() -> void:
-	var players: Dictionary = game.get("players")
-	var any := false
-
-	for id: StringName in players:
-		if (players[id] as HsPlayer).is_bot:
-			any = true
-			break
-
-	if not any:
+	if _who == null or not _who.any(game.players, &"is_bot"):
 		return
-
-	var phase: int = game.get("phase")
-
-	if phase != 0:
+	if game.phase != 0:
 		_prepare()
+	if _brain == null and not _setup_brain():
+		return
+	if not _placed or _placed_survey != _surveyed or _placed_bake != _baked or _placed_legacy != legacy:
+		_setup_places()
 
-	_hear_steps(players)
-	_sight_bind(players)
-	_walk_bind(players, _sight_ready)
+	for moved: Array[Variant] in _brain.tick(self):
+		_on_moved_out(moved[0], moved[1])
 
-	for id: StringName in players:
-		var player: HsPlayer = players[id]
 
-		if not player.is_bot or not player.is_alive() or player.watching:
-			continue
+func _on_moved_out(who: StringName, spawn: int) -> void:
+	GSLog.info(CHANNEL, "a hider started in a pocket the seekers cannot reach; moved to a spawn they can",
+		{"player": who, "spawn": spawn})
 
-		var command := GSFpsCommand.new()
-		command.yaw = player.controller.state.yaw
-		command.pitch = player.controller.state.pitch
-		var aim := _aim_of(player)
-		aim.view_from(command.yaw, command.pitch)
 
-		var side: int = game.call("team_of", id)
+## Makes the bots' mind in gs-sim; false (said once) without the library, when every stand-in stands still.
+func _setup_brain() -> bool:
+	_brain = GSNativeHooks.make(&"GSSimHideBrain", "the stand-ins stand still")
+
+	if _brain == null or _ears == null:
+		_brain = null
+		return false
+
+	_hooked = HsNative.overridden(self, "hs_bots.gd", HOOKS, "stand-ins' decisions")
+	_asks_prey = HsNative.overridden(self, "hs_bots.gd", ["_visible_prey"], "whom a seeker goes for")
+	_asks_place = HsNative.overridden(self, "hs_bots.gd", ["_goal_place_for"], "where a seeker goes")
+	_brain.set_up(game, HsPlayer, _ears,
+		PackedFloat64Array([HsPlayer.EYE_HEIGHT, HsPlayer.BODY_RADIUS, HsPlayer.BODY_HEIGHT, HsPlayer.BODY_STEP, HsDoors.REACH,
+			SEARCH_PACE, HsPlayer.BODY_CROUCH, DETOUR_LOOK]),
+		_make_stream_keys, _make_command_pair, HsNative.overridden(game, "hs_game_state.gd", ["_clear_between"], "the bots' sight"), _hooked)
+	return true
+
+
+## A stand-in's two random streams: its own, and its aim's.
+static func _make_stream_keys(who: StringName) -> PackedInt64Array:
+	var seed := hash(String(who))
+	return PackedInt64Array([GSRandomStream.new(seed, &"hs_bot")._key, GSRandomStream.new(seed).stream(&"gs_bot_aim")._key])
+
+
+static func _make_command_pair() -> Array[Variant]:
+	return [GSFpsCommand.new(), GSFpsCommand.new()]
+
+
+## Hands gs-sim what the survey knows of the map: once a survey, and again each round (the spawns and the hiders' pool are the round's).
+func _setup_places() -> void:
+	_setup_panels()
+	_placed = true
+	_placed_survey = _surveyed
+	_placed_bake = _baked
+	_placed_legacy = legacy
+	var map: HsMap = game.get("map")
+	var starts := PackedVector3Array()
+	var spawns := PackedVector3Array()
+	var yaws := PackedFloat64Array()
+	var chokes := PackedVector3Array()
+	var bounds := AABB()
+
+	if map != null:
+		starts = _make_seeker_starts(map)
+		var doc: Dictionary[Variant, Variant] = game.get("map_doc")
+
+		for i in range(((doc.get("spawns", {}) as Dictionary).get("hiders", []) as Array).size()):
+			var spawn: Array[Variant] = map.spawn("hiders", i)
+			spawns.append(spawn[0])
+			yaws.append(float(spawn[1]))
 
 		if legacy:
-			_legacy(player, command, side, phase)
-		elif phase == 0:
-			pass
-		elif side == 1:
-			_hide(player, command)
-		elif phase == 2:
-			_seek(player, command)
+			bounds = map.call("bounds")
 
-		_step_round_people(player, command, players)
-		player.controller.apply_command(command)
-		# Pressed and let go on alternate ticks, so the game sees an edge each time.
-		if bool(_state_of(player).get("use_now", false)):
-			_state_of(player)["use_now"] = false
-			player.wants_use = not player.wants_use
-		else:
-			player.wants_use = _wants_door(player, command)
+	if annotations != null:
+		for choke: Dictionary[Variant, Variant] in annotations.chokepoints:
+			chokes.append(choke["at"])
 
-	# Sounds older than a second are gone.
-	var t := now()
-	for i in range(_sounds.size() - 1, -1, -1):
-		if t - float(_sounds[i]["t"]) > 1.0:
-			_sounds.remove_at(i)
+	_brain.set_places({
+		"spots": spots, "sweep": sweep, "pool": _build_hider_pool(starts.slice(0, 2)), "chokepoints": chokes, "seeker_starts": starts,
+		"jump_feet": _jump_feet, "hider_spawns": spawns, "hider_yaws": yaws, "annotated": annotations != null,
+		# Nothing to hide at yet is waited out; a map with no hiding place at all is not.
+		"surveyed": _surveyed == _baked, "legacy": legacy, "bounds": bounds,
+	})
 
 
-## [member legacy]: hiders stand still; a seeker walks in a straight line to the far corner of the
-## map, through whatever is in the way, with no search and no chase.
-func _legacy(player: HsPlayer, command: GSFpsCommand, side: int, phase: int) -> void:
-	if side == 1 or phase != 2:
-		return
-	var box: AABB = (game.get("map") as Node3D).call("bounds")
+## What a hider does this tick, written on [param command]. Override it for hiders of your own; `super` is the stock hider.
+# native-twin: GSSimHideBrain.hide
+func _hide(player: HsPlayer, _command: GSFpsCommand) -> void:
+	_brain.hide(player)
+
+
+## What a seeker does this tick, written on [param command]. Override it for seekers of your own; `super` is the stock seeker.
+func _seek(player: HsPlayer, _command: GSFpsCommand) -> void:
+	if _asks_place and not _own_streams.has(player.player_id):
+		_make_own_stream(player.player_id)
+
 	var at := player.controller.state.position
-	var far := box.position + box.size * (Vector3(1.0, 0.0, 1.0) if at.x + at.z < box.get_center().x + box.get_center().z else Vector3.ZERO)
-	var dir := Vector3(far.x - at.x, 0.0, far.z - at.z)
-	if dir.length() < 1.0:
-		return
-	_look(player, command, Vector3(far.x, player.eye_position().y, far.z))
-	_walk(command, dir)
-	command.move = command.move.limit_length(_search_pace())
-
-
-func _seek(player: HsPlayer, command: GSFpsCommand) -> void:
-	var state := _state_of(player)
-	var t := now()
-	var profile := settings().profile
-	var at := player.controller.state.position
-	var stream: GSRandomStream = state["stream"]
-
-	_ensure_search(state, at, profile)
-	var search: GSBotSearch = state["search"]
-
-	# Who it can see; a hider marked by the game's beacon is known to every seeker.
-	var prey := _visible_prey(player, at)
-	var prey_d := INF if prey == null else at.distance_to(prey.controller.state.position)
-
-	# A chase that has lingered at a door's panel (`_give_up_goal`) is dropped for a few seconds:
-	# the prey keeps circling the same doorway and the re-targeted walk went back to it each time.
-	if t < float(state.get("chase_off_until", -INF)):
-		prey = null
-		state["target"] = StringName()
-
-	var aim := _aim_of(player)
-
-	if prey != null:
-		# Noticed after the reaction time: a person does not move the instant something appears.
-		var eye := player.eye_position()
-		var head := prey.eye_position()
-		var _new := aim.engage(prey.entity_id, eye, head, t)
-		state["last_seen"] = prey.controller.state.position
-		state["last_seen_at"] = t
-		state["target"] = prey.player_id
-		# A body keeping still and low takes a moment longer to make out, more the further off.
-		var v := prey.controller.state.velocity
-		var still := Vector2(v.x, v.z).length() < 0.5 and prey.controller.state.crouch_fraction > 0.5
-		var extra := (0.5 + prey_d * 0.06) if still and prey_d > 3.0 else 0.0
-		if t >= aim.react_at + extra or prey.marked:
-			var view := aim.track(eye, head, prey.controller.state.velocity, t, dt())
-			command.yaw = view.x
-			command.pitch = clampf(view.y, -89.0, 89.0)
-			state["sprint"] = true
-			var _arrived := _walk_to(player, command, state, prey.controller.state.position, true, false, true)
-			return
-		# Seen, not yet noticed: keep doing what it was, turning that way.
-	elif state["target"] != StringName() and t - float(state["last_seen_at"]) < profile.memory:
-		# Lost: to where it went, then look round there.
-		aim.release()
-		var where: Vector3 = state["last_seen"]
-		if _walk_to(player, command, state, where, true, true, true):
-			search.heard(where, t, 9.0)
-			state["target"] = StringName()
-		search.observe(player.eye_position(), player.aim_direction(), profile.fov, profile.sight, _los, t)
-		return
-	else:
-		state["target"] = StringName()
-
-	# Heard something: the places round it first, and go if it is the going kind.
-	var heard := _heard(player, 1)
-	if not heard.is_empty():
-		var where: Vector3 = heard["at"]
-		var d := at.distance_to(where)
-		# The further, the vaguer.
-		var vague := where + Vector3(stream.next_range_f(-1.0, 1.0), 0.0, stream.next_range_f(-1.0, 1.0)) * d * 0.15
-		search.heard(vague, t)
-		if stream.next_unit() < profile.aggression * 0.5 or float(heard["loud"]) >= LOUD_TAUNT:
-			state["goal_place"] = {"at": nav.closest(vague)}
-			state["path"] = PackedVector3Array()
-
-	# Search: look at what is in view, go to the next likely place.
-	if int(game.get("_tick")) % 4 == 0:
-		var _crossed := search.observe(player.eye_position(), player.aim_direction(), profile.fov, profile.sight, _los, t)
-
-	var place := _goal_place_for(player, state, search, at, t, stream)
-
-	state["sprint"] = false
-	var _there := _walk_to(player, command, state, place["at"], false, true, true)
-	# Searching is done at a walk: somebody running through a house looks at nothing. Crouched (a crawl space) at the same pace,
-	# not that pace slowed again by the crouch.
-	var pace := _search_pace()
-	if command.is_pressed(GSFpsCommand.BUTTON_CROUCH):
-		pace = minf(1.0, _search_pace() / maxf(player.controller.tunables.crouch_speed_scale, 0.01))
-	# Not at the search pace while it lingers round one spot (`headless_bots`): a slow walk near a
-	# doorway is ten seconds within 1.5 m of it.
-	if t - float(state.get("linger_since", t)) < LINGER_POCKET:
-		command.move = command.move.limit_length(pace)
-	if not (state.get("opening", {}) as Dictionary).is_empty() or not (state.get("shut", {}) as Dictionary).is_empty():
-		# Facing a door to open or shut it: the search's glances would turn it away, and the
-		# use key goes to the door it faces.
-		return
-
-	_look_while_searching(player, command, state, place, search, at, t)
-
-
-## Gives a seeker its search (the places it can walk to from where it stands) and its tour, once.
-func _ensure_search(state: Dictionary, at: Vector3, profile: GSBotProfile) -> void:
-	if state["search"] != null:
-		return
-	var search := GSBotSearch.new()
-	var places: Array[Dictionary] = []
-	places.append_array(spots)
-	places.append_array(sweep)
-	# Only the places this seeker can walk to: a basement the stair does not reach was a goal
-	# three seekers pressed against the floor over for a whole round (`headless_bots`,
-	# hs_restaurant).
-	if nav.is_ready():
-		var from := nav.closest(at)
-		places = places.filter(func(place: Dictionary) -> bool: return nav.joined(from, place["at"]))
-	search.setup(places, profile.map_knowledge)
-	state["search"] = search
-	state["tour"] = _tour(at, profile.map_knowledge)
+	var prey: HsPlayer = _visible_prey(player, at) if _asks_prey else null
+	var place: Dictionary[Variant, Variant] = _goal_place_for(player, _state_of(player), null, at, now(), _own_streams[player.player_id]) if _asks_place else NO_PLACE
+	_brain.seek(player, _asks_prey, prey, place)
 
 
 ## The nearest living hider the seeker can see; a hider marked by the game's beacon is known to every seeker.
-func _visible_prey(player: HsPlayer, at: Vector3) -> HsPlayer:
-	var native: Variant = _sight_nearest(player, at, 1, INF, true)
-	if native is bool:
-		return _visible_prey_script(player, at)
-	if sight_verify:
-		return _sight_checked_nearest(native, _visible_prey_script(player, at), "_visible_prey", player)
-	return native
+func _visible_prey(player: HsPlayer, _at: Vector3) -> HsPlayer:
+	return _brain.visible_prey(player)
 
 
-## [method _visible_prey] in script: the fallback, and what the native ask is held to.
-func _visible_prey_script(player: HsPlayer, at: Vector3) -> HsPlayer:
-	var prey: HsPlayer = null
-	var prey_d := INF
-	for other in (game.call("players_on", 1) as Array):
-		var hider := other as HsPlayer
-		if not hider.is_alive() or hider.watching or hider.caught:
-			continue
-		var d := at.distance_to(hider.controller.state.position)
-		if d < prey_d and (hider.marked or _sees(player, hider)):
-			prey_d = d
-			prey = hider
-	return prey
+## The random stream an overridden [method _goal_place_for] draws from, one a stand-in.
+func _make_own_stream(who: StringName) -> void:
+	_own_streams[who] = GSRandomStream.new(hash(String(who)), &"hs_bot_own")
 
 
-## The place a seeker is walking to: kept until reached, stale or looked at, else the next of the tour, the search, or any point.
-func _goal_place_for(player: HsPlayer, state: Dictionary, search: GSBotSearch, at: Vector3, t: float, stream: GSRandomStream) -> Dictionary:
-	var place: Dictionary = state.get("goal_place", {})
-	# Stood on it: looked at, whether or not the eye had it in view. A place inside a bush is never
-	# in view from anywhere (the line to it ends in leaves), and was picked again, nearest, every
-	# time: a park round's seeker stood on one for three minutes and caught nobody.
-	if not place.is_empty() and at.distance_to(place["at"]) < 1.2 and place.has("seen_at"):
-		place["seen_at"] = t
-	if place.is_empty() or at.distance_to(place["at"]) < 1.2 or t - float(place.get("since", t)) > 25.0 \
-			or float(place.get("seen_at", -INF)) > float(place.get("picked_at", -INF)):
-		var claimed := PackedVector3Array()
-		for id: StringName in _state:
-			if id != player.player_id:
-				var theirs: Dictionary = (_state[id] as Dictionary).get("goal_place", {})
-				if not theirs.is_empty():
-					claimed.append(theirs["at"])
-		# A walk that went through the spot it last gave up at (a doorway whose panel it could not
-		# pass) is a long way round, whatever its length: the nearest places were all on the far
-		# side of that panel and it gave up at it once a second (`headless_bots`, a camp corridor).
-		var shunned: Vector3 = state.get("shunned", Vector3.INF)
-		var shun := shunned != Vector3.INF and t < float(state.get("shunned_until", -INF))
-		var distance := func(a: Vector3, b: Vector3) -> float:
-			if not nav.is_ready():
-				return a.distance_to(b)
-			if not nav.joined(a, b):
-				return INF
-			if shun:
-				var way := nav.path(a, b)
-				for i in range(way.size()):
-					if Vector2(way[i].x - shunned.x, way[i].z - shunned.z).length() < SHUN_RADIUS and absf(way[i].y - shunned.y) < 2.0:
-						return nav.path_length(a, b) + SHUN_COST
-			return nav.path_length(a, b)
-		place = _tour_next(state, at, claimed, search, t)
-		if place.is_empty():
-			place = search.next(at, t, claimed, stream, distance)
-		if place.is_empty():
-			# Everything looked at: start over, nearest first.
-			search.recheck = 20.0
-			place = search.next(at, t, claimed, stream, distance)
-		if place.is_empty():
-			place = {"at": nav.random_point(stream) if nav.is_ready() else at}
-		place["since"] = t
-		place["picked_at"] = t
-		state["goal_place"] = place
-		state["path"] = PackedVector3Array()
-	return place
-
-
-## Where a searching seeker looks: at the place once near it, else along the way with a glance from side to side.
-func _look_while_searching(player: HsPlayer, command: GSFpsCommand, state: Dictionary, place: Dictionary, search: GSBotSearch, at: Vector3, t: float) -> void:
-	var target: Vector3 = place["at"]
-	# Only while the walk is heading that way too: staring at a place across a wall while the path leaves by a doorway is walking
-	# sideways at a fifth of the pace, which reads as stuck and gives up the goal.
-	var to_place := Vector2(target.x - at.x, target.z - at.z)
-	var walking: Vector3 = state.get("walk_dir", Vector3.ZERO)
-	var heading := Vector2(walking.x, walking.z)
-	var along := to_place.length() < 2.0 or heading.length() < 0.1 or absf(to_place.angle_to(heading)) < deg_to_rad(90.0)
-	if at.distance_to(target) < search.look_reach and along:
-		_look(player, command, target + Vector3(0.0, 0.6, 0.0))
-	else:
-		var sweep := sin(t * 1.3 + float(player.entity_id % 7)) * 35.0
-		var dir := Vector3(walking.x, 0.0, walking.z)
-		if dir.length() > 0.1:
-			dir = dir.normalized().rotated(Vector3.UP, deg_to_rad(sweep))
-			_look(player, command, player.eye_position() + dir * 5.0)
-
-
-## The places a seeker goes to before it sweeps: the best hiding spots (as many as its knowledge
-## of the map allows) and the map's chokepoints (the doorways everything walks through, so a
-## hider slipping past is seen), nearest next from where it starts. `[{at}]`.
-func _tour(from: Vector3, knowledge: float) -> Array[Dictionary]:
-	var stops: Array[Dictionary] = []
-	if annotations == null:
-		return stops
-	var count := roundi(lerpf(float(TOUR_MIN), float(TOUR_SPOTS), clampf(knowledge, 0.0, 1.0)))
-	for i in range(mini(count, spots.size())):
-		stops.append({"at": spots[i]["at"]})
-	for i in range(mini(TOUR_CHOKES, annotations.chokepoints.size())):
-		stops.append({"at": annotations.chokepoints[i]["at"]})
-	var ordered: Array[Dictionary] = []
-	var here := from
-	while not stops.is_empty():
-		var best := 0
-		var best_d := INF
-		for i in range(stops.size()):
-			var d := here.distance_to(stops[i]["at"])
-			if d < best_d:
-				best_d = d
-				best = i
-		here = stops[best]["at"]
-		ordered.append(stops[best])
-		stops.remove_at(best)
-	return ordered
-
-
-## The next tour stop this seeker can reach that no other seeker is heading for, or empty when
-## the tour is done: the sweep takes over. A stop it has had in view on the way is dropped.
-func _tour_next(state: Dictionary, at: Vector3, claimed: PackedVector3Array, search: GSBotSearch, t: float) -> Dictionary:
-	var tour: Array = state.get("tour", [])
-	while not tour.is_empty():
-		var stop: Dictionary = tour.pop_front()
-		var there: Vector3 = stop["at"]
-		var taken := false
-		for other in claimed:
-			if other.distance_to(there) < TOUR_APART:
-				taken = true
-				break
-		if taken or (nav.is_ready() and not nav.joined(at, there)):
-			continue
-		var seen := false
-		for place in search.places:
-			if (place["at"] as Vector3).distance_to(there) < 1.5 and t - float(place["seen_at"]) < search.recheck:
-				seen = true
-				break
-		if seen:
-			continue
-		return {"at": there, "tour": true}
-	return {}
+## The place (`{at}`) a seeker is walking to: kept until reached, stale or looked at, else the next of the tour, the search, or any point.
+## [param state] is a copy to read, and [param search] is null: what has been looked at is kept in gs-sim.
+func _goal_place_for(player: HsPlayer, _bot: Dictionary, _search: GSBotSearch, _at: Vector3, _t: float, _stream: GSRandomStream) -> Dictionary:
+	return _brain.goal_place(player)
 
 
 ## How well a body crouched at [param at] is hidden, by one measure: `[exposure, enclosure]`, the share of this map's watchers within 30 m
@@ -394,7 +210,8 @@ func describe_lines() -> PackedStringArray:
 	var lines := PackedStringArray(["bots  %d hiding spots (%d sweep) in %.0f ms, %d links, %d chokepoints, annotated in %.0f ms%s" % [
 		spots.size(), sweep.size(), survey_ms, links_used, annotations.chokepoints.size() if annotations != null else 0, annotate_ms, " (cached)" if annotate_cached else ""]])
 	lines.append_array(nav.describe_lines())
-	for id: StringName in _state:
-		var s: Dictionary = _state[id]
+	var states := _state
+	for id: StringName in states:
+		var s: Dictionary = states[id]
 		lines.append("  %-10s %-8s goal %s" % [String(id), String(s["mode"]), str((s.get("spot", {}) as Dictionary).get("at", "-"))])
 	return lines

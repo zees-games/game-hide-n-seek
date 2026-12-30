@@ -1,6 +1,9 @@
 extends "hs_bots_base.gd"
 ## The survey, the nav mesh and the per-bot bookkeeping of [HsBots] (a middle layer, split off for size); never loaded on its own.
 
+const HsDoors := preload("hs_doors.gd")
+const HsMap := preload("hs_map.gd")
+
 
 func settings() -> GSBotSettings:
 	return GSBotSettings.of(game)
@@ -16,15 +19,25 @@ func dt() -> float:
 
 ## A new round or map: every bot forgets what it was doing.
 func reset() -> void:
-	_state.clear()
-	_sounds.clear()
+	_placed = false
+	_own_streams.clear()
+	if _brain != null:
+		_brain.reset()
+	if _ears != null:
+		_ears.clear()
 	_pool.clear()
-	doors_shut = 0
-	longest_stuck = 0.0
 
 
-func forget(player_id: StringName) -> void:
-	_state.erase(player_id)
+func clear_stand_in(player_id: StringName) -> void:
+	_own_streams.erase(player_id)
+	if _brain != null:
+		_brain.forget(player_id)
+
+
+## What gs-sim says of one stand-in, a copy to read: its mode and why, its spot, goal, path and how long it has been stuck.
+# native-twin: GSSimHideBrain.state_of
+func _state_of(player: HsPlayer) -> Dictionary[Variant, Variant]:
+	return _brain.state_of(player.player_id) if _brain != null else {}
 
 
 ## Somebody was caught: the shout, and the new seeker standing where they were, is a sound every
@@ -34,7 +47,7 @@ func on_caught(player_id: StringName) -> void:
 	if not players.has(player_id):
 		return
 	var who: HsPlayer = players[player_id]
-	_sounds.append({"at": who.controller.state.position, "loud": LOUD_TAUNT, "by": player_id, "t": now(), "caught": true})
+	_shout(who, true)
 
 
 ## A taunt was played: a shout every bot within earshot hears.
@@ -43,7 +56,13 @@ func on_taunted(player_id: StringName) -> void:
 	if not players.has(player_id):
 		return
 	var who: HsPlayer = players[player_id]
-	_sounds.append({"at": who.controller.state.position, "loud": LOUD_TAUNT, "by": player_id, "t": now()})
+	_shout(who, false)
+
+
+# native-twin: GSSimHideTick.shout
+func _shout(who: HsPlayer, caught: bool) -> void:
+	if _ears != null:
+		_ears.shout(who.controller.state.position, who.player_id, now(), caught)
 
 
 ## Bakes and surveys the map now built, once per map. Only where bots run (the server, or solo).
@@ -325,3 +344,46 @@ func _door_rids() -> Array[RID]:
 			if body is CollisionObject3D:
 				_door_rid_list.append((body as CollisionObject3D).get_rid())
 	return _door_rid_list
+
+
+## Hands gs-sim where each door's panel is when shut, with the map's other places.
+func _setup_panels() -> void:
+	var doors: HsDoors = game.map.doors if game.map != null else null
+	var at := PackedVector3Array()
+	for index in range(doors.count() if doors != null else 0):
+		at.append(doors.panel_transform(index, 0.0).origin)
+	_ears.set_panels(at)
+
+
+## The first few seeker spawns.
+func _make_seeker_starts(map: HsMap) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in range(4):
+		out.append(map.spawn("seekers", i)[0])
+	return out
+
+
+## The hiding spots as a hider sees them: out of sight first (exposure), tucked in (enclosure), best behind cover from the seekers' start
+## ([method cover_from]). Folded into `exposure` so [GSBotHiding.choose] ranks them as before; the measured share stays in `seen_exposure`.
+func _build_hider_pool(threats: PackedVector3Array) -> Array[Dictionary]:
+	if not _pool.is_empty() and _pool_threats == threats:
+		return _pool
+	_pool.clear()
+	_pool_threats = threats
+	var covered := {}
+	if annotations != null and not annotations.hiding.is_empty():
+		var behind := {}
+		for threat in threats:
+			for spot in annotations.cover_from(threat, threat, 1000.0, "low"):
+				behind[spot["at"]] = int(behind.get(spot["at"], 0)) + 1
+		for at: Vector3 in behind:
+			if int(behind[at]) >= threats.size():
+				covered[at] = true
+	for spot in spots:
+		var copy := spot.duplicate()
+		var raw := float(spot["exposure"])
+		copy["seen_exposure"] = raw
+		copy["covered"] = covered.has(spot["at"])
+		copy["exposure"] = clampf(raw - ENCLOSED_BONUS * float(spot.get("enclosure", 0.0)) - (COVER_BONUS if covered.has(spot["at"]) else 0.0), 0.0, 1.0)
+		_pool.append(copy)
+	return _pool

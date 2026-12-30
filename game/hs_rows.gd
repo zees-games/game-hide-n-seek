@@ -18,10 +18,13 @@ var _seated: Array[HsPlayer] = []
 var _ids: Array[StringName] = []
 var _stale := true
 var _usable := false
+## A game's own `_launch` looks for everybody on the ground, not only beside a launcher.
+var _own_launch := false
 
 
 func _init(game: Object) -> void:
 	_game = game
+	_own_launch = HsNative.overridden(game, "hs_game.gd", ["_launch"], "the toys' throws")
 	if ResourceLoader.exists(ROSTER_ROWS):
 		_rows = (load(ROSTER_ROWS) as GDScript).new()
 
@@ -76,90 +79,8 @@ func _seat(players: Dictionary) -> void:  # perf-lint: allow untyped_array the g
 		_rows.call(&"set_rows", controllers, nodes, _ids)  # perf-lint: allow dynamic_call an addon script older pins lack; once per join
 
 
-## Ticks everybody alive and in play: commands, then one native call for the movement. A fall fast enough to stomp is noted
-## in [param falls] first.
-# hot-script: gathers the commands and the falls; the walk and the hulls are GSSimRosterLanes.run
-func tick(tick_number: int, delta: float, falls: Dictionary) -> void:  # perf-lint: allow untyped_array the game's own table
-	var stomp: GSStomp = _game.get(&"stomp")  # perf-lint: allow dynamic_call once a tick
-	var fast := stomp.rules.min_speed if stomp.rules.enabled else INF
-	var on := PackedByteArray()
-	var thrown := false
-	for row in _seated.size():
-		var player := _seated[row]
-		var moves := player.is_alive() and not player.watching
-		if moves:
-			var down := -player.controller.state.velocity.y
-			if down >= fast:
-				falls[_ids[row]] = -down
-			moves = player.before_tick(delta)
-			if moves and player.controller.is_thrown(tick_number):
-				thrown = true
-		on.append(int(moves))
-	if thrown:
-		for row in _seated.size():
-			if on[row] != 0:
-				_game.call(&"step_against_view", _ids[row], tick_number, _seated[row].move_tick.bind(tick_number, delta))  # perf-lint: allow all a toy's throw: the controllers' own ticks, this tick only
-		return
-	_rows.set(&"on", on)  # perf-lint: allow dynamic_call one column for everybody, once a tick
-	var hulls: RefCounted = _game.get(&"hull_view")  # perf-lint: allow dynamic_call once a tick
-	var rules: GSPlayerBodyRules = _game.get(&"body_rules")  # perf-lint: allow dynamic_call once a tick
-	if hulls != null and rules.solid and rules.unlag:
-		var views := PackedInt64Array()
-		for id in _ids:
-			var seen: Variant = hulls.call(&"_view_of", id)  # perf-lint: allow all the view each command named; only with unlagged hulls on
-			views.append_array(seen if seen != null else [-1, 0, 0, 0])  # perf-lint: allow alloc only with unlagged hulls on
-		_rows.set(&"views", views)  # perf-lint: allow dynamic_call one column for everybody, once a tick
-	_rows.call(&"tick", tick_number, delta)  # perf-lint: allow dynamic_call an addon script older pins lack; once a tick
-
-
-## GSSimStompPairs, null with no library: then every faller asks every hull.
-var _stomp_pairs: Object = ClassDB.instantiate(&"GSSimStompPairs") if ClassDB.class_exists(&"GSSimStompPairs") else null
-
-
-## Faller id to the hulls it can have landed on, in the hulls' order, for [method GSStomp.find] to judge;
-## empty with no library or a stomp rule of the developer's own.
-# hot-script: gathers on a tick with a fall; GSSimStompPairs.under pairs everybody in one call
-func stomp_near(hulls: Array, falls: Dictionary) -> Dictionary:  # perf-lint: allow untyped_array the hulls and falls are the games own tables
-	var near := {}  # perf-lint: allow alloc only on a tick with a fall
-
-	if _stomp_pairs == null or _game.stomp.get_script() != GSStomp:
-		return near
-
-	var slots := {}  # perf-lint: allow alloc only on a tick with a fall
-	var feet := PackedVector3Array()  # perf-lint: allow alloc only on a tick with a fall
-	var heights := PackedFloat64Array()  # perf-lint: allow alloc only on a tick with a fall
-	var widest := 0.0
-
-	for hull: Dictionary in hulls:
-		slots[hull["id"]] = feet.size()
-		var _f := feet.append(hull["feet"])
-		var _h := heights.append(hull["height"])
-		widest = maxf(widest, float(hull["radius"]))
-
-	var fallers := PackedInt32Array()  # perf-lint: allow alloc only on a tick with a fall
-	var ids: Array[StringName] = []  # perf-lint: allow alloc only on a tick with a fall
-
-	for id: StringName in falls:
-		var slot: int = slots.get(_game.players[id].entity_id, -1)
-
-		if slot >= 0:
-			var _s := fallers.append(slot)
-			ids.append(id)
-
-	var pairs: PackedInt32Array = _stomp_pairs.call(&"under", feet, heights, fallers, 2.0 * widest, _game.stomp.rules.head_tolerance)  # perf-lint: allow dynamic_call gs-sim is asked by name, once a tick
-
-	if pairs.is_empty():
-		return near
-
-	var at := 0
-
-	for id: StringName in ids:
-		var found: Array = []  # perf-lint: allow all only on a tick with a fall
-
-		for i in pairs[at]:
-			found.append(hulls[pairs[at + 1 + i]])
-
-		near[id] = found
-		at += pairs[at] + 1
-
-	return near
+## Ticks everybody alive and in play in one native call: the commands, the falls and the views, then the walk. A fall fast
+## enough to stomp is noted in [param falls]; the tick a toy throws somebody, each goes through `step_against_view`.
+# native-twin: GSSimHideRound.step_rows
+func tick(round_tick: Object, tick_number: int, delta: float, falls: Dictionary) -> void:  # perf-lint: allow untyped_array the game's own table
+	round_tick.step_rows(_game, _rows, _seated, _ids, tick_number, delta, falls, _own_launch)
