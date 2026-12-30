@@ -241,6 +241,15 @@ Each of these runs on the same GameSpice addons, so together they show what the 
 
 Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 
+## Documentation
+
+- [`docs/comment-notes.md`](docs/comment-notes.md): The longer reasoning that used to sit above code in the files below, kept here when the comment was cut to its summary.
+- [`docs/design.md`](docs/design.md): catching by measurement, conversion and the hold, joiners and falls, the seeker draw, the blindfold on the wire, the shirt, taunts and beacons,...
+- [`docs/doors.md`](docs/doors.md): doors as a function of the tick, the use button, a shut door as a wall, the sweep, what a map must get right.
+- [`docs/history.md`](docs/history.md): bugs worth recognising again.
+- [`docs/soak.md`](docs/soak.md): ./game.sh soak, the bot soak and its first results.
+- [`docs/testing.md`](docs/testing.md): the six suites, their rules, renders, the delivered-pack check.
+
 ## Status
 
 - This game is still a big work in progress and in development. A lot of it works, but it is not ready for general release or use yet.

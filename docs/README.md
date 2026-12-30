@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # game-hide-n-seek docs
 
 | File | What it covers |

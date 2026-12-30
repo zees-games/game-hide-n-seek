@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Bot soak
 
 `./game.sh soak [map] [minutes]` runs `tools/soak.tscn`: seven of the game's stand-ins (`game/hs_bots.gd`) play rounds back to back on one map through gs-bot's `GSBotSoak`, with gs-spawn's `GSSpawnWatch` for stuck and fell-out verdicts. The report is `.godot/test-logs/soak-<map>.json` and one `SOAK {...}` line. A catch is the game working, so the kill check is off; off-nav and unreachable are off too. A mover with no goal is not stuck: everyone between rounds, a seeker through the hide, and a hider that has settled in its spot (`mode` hidden). The world is ticked at 32 Hz with a physics frame after each tick, as `headless_bots` does.

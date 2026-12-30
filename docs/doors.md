@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Doors
 
 The maps' doors (hundreds across the eleven maps, declared as a wall hole's fifth element, plus a sliding secret panel on most maps) are the only thing in a map that moves, so they are built the way mg-deathrun builds a trap. `game/hs_doors.gd` builds them, poses them, finds them by the use key, and sweeps them.

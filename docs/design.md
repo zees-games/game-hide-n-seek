@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The design
 
 The family's fourth asymmetric game, after buses, deathrun and prop hunt, and the first where **the sides change during a round**: it starts as one or two against everybody and ends as everybody against one or two. Prop hunt's skill is choosing what to be; this one's is choosing where to be, and when to run. So the maps carry the game: every one has a way round (a chase that reaches a dead end is over), a way up, and a crawl space a seeker has to get down on their knees to look into.
