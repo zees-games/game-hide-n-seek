@@ -40,7 +40,6 @@ game/hs_bots_survey.gd::_random_survey::hot_gdscript	18
 game/hs_bots_survey.gd::_spawns_joined::hot_gdscript	3
 game/hs_bots_survey.gd::_walkable_spots::hot_gdscript	8
 game/hs_bots_survey.gd::dt::hot_gdscript	1
-game/hs_bots_survey.gd::forget::hot_gdscript	1
 game/hs_bots_survey.gd::now::hot_gdscript	1
 game/hs_bots_survey.gd::settings::hot_gdscript	1
 game/hs_catalogue.gd::_add::hot_gdscript	6
@@ -122,8 +121,6 @@ game/hs_doors.gd::_draw::hot_gdscript	24
 game/hs_doors.gd::_place::hot_gdscript	6
 game/hs_doors.gd::_pose::hot_gdscript	3
 game/hs_doors.gd::_reach_pose::hot_gdscript	4
-game/hs_doors.gd::_reach_reset::hot_gdscript	4
-game/hs_doors.gd::_state_reset::hot_gdscript	13
 game/hs_doors.gd::_state_sync::hot_gdscript	3
 game/hs_doors.gd::apply::hot_gdscript	6
 game/hs_doors.gd::count::hot_gdscript	1
@@ -134,7 +131,6 @@ game/hs_doors.gd::is_flipped::hot_gdscript	1
 game/hs_doors.gd::is_open::hot_gdscript	1
 game/hs_doors.gd::moving::hot_gdscript	2
 game/hs_doors.gd::name_of::hot_gdscript	2
-game/hs_doors.gd::native_state::hot_gdscript	1
 game/hs_doors.gd::panel_ends::hot_gdscript	5
 game/hs_doors.gd::panel_transform::hot_gdscript	5
 game/hs_doors.gd::pose_at::hot_gdscript	5
@@ -156,7 +152,6 @@ game/hs_game.gd::tick_once::hot_gdscript	4
 game/hs_game_play.gd::_advance_beacons::hot_gdscript	13
 game/hs_game_play.gd::_advance_catching::hot_gdscript	11
 game/hs_game_play.gd::_advance_doors::hot_gdscript	3
-game/hs_game_play.gd::_advance_flashlights::hot_gdscript	7
 game/hs_game_play.gd::_advance_holds::hot_gdscript	2
 game/hs_game_play.gd::_advance_taunts::hot_gdscript	15
 game/hs_game_play.gd::_advance_toys::hot_gdscript	7

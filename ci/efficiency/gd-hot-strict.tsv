@@ -4,7 +4,6 @@ game/hs_catalogue.gd::holds::unported_gdscript	2
 game/hs_client.gd::_adopt::unported_gdscript	13
 game/hs_controller.gd::is_thrown::unported_gdscript	7
 game/hs_game.gd::_move_players::unported_gdscript	9
-game/hs_game.gd::_resolve_stomps::unported_gdscript	28
 game/hs_game.gd::remove_player::unported_gdscript	24
 game/hs_game_state.gd::_lay_out_map::unported_gdscript	19
 game/hs_game_state.gd::_map_ask::unported_gdscript	7
@@ -18,4 +17,3 @@ game/hs_player.gd::move_tick::unported_gdscript	2
 game/hs_rows.gd::_seat::unported_gdscript	17
 game/hs_rows.gd::ready::unported_gdscript	17
 game/hs_rows.gd::reseat::unported_gdscript	1
-game/hs_rows.gd::tick::unported_gdscript	30
