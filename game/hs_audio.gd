@@ -159,12 +159,6 @@ func on_map_doc(id: StringName, doc: Dictionary) -> void:
 	on_map_document(id, doc, row[0], row[1])
 
 
-## Everybody this client knows steps, once a frame: players and bots alike.
-func keep_walkers(bodies: Array) -> void:
-	if steps != null:
-		steps.keep(bodies)
-
-
 ## A taunt from [param from], which it follows. [param sound] is the path in the taunt list,
 ## relative to this game's root; [param range_metres] is how far it carries. Returns the voice
 ## (pooled: it goes back when it finishes), or null when there was nothing to play.

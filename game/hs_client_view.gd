@@ -1,11 +1,6 @@
 extends "hs_client_build.gd"
 
 
-## The spectator's camera while out, in gs-sim's `GSSimClientFrame`; whether it took the camera.
-func _drive_spectator_camera() -> bool:
-	return _client_frame != null and _client_frame.spectator_camera(self, HsBindings.ROAM)
-
-
 ## gs-sim's GSSimHideDraw: where everybody is drawn, their figures and their beacons, in one call a frame.
 static var _draw: Object = GSNativeHooks.make(&"GSSimHideDraw", "nobody is drawn")
 
@@ -16,59 +11,11 @@ static var _figures := GSHumanoidFigureBatch.new()
 static var _colours := PackedColorArray([Color(0.7, 0.7, 0.7)] + HsGame.TEAM_COLOURS)
 
 
-## Everything a frame draws that a tick does not: the netcode's interpolation, every player in
-## their side's colour, then every beacon. Returns how many are shown. Static so the net suite
-## drives this and not a copy. [param first_person] hides [param own]'s body.
-static func present_frame(
-	p_net: GSNetManager,
-	p_game: HsGame,
-	own: HsPlayer,
-	first_person: bool,
-	delta: float,
-	alpha: float = -1.0,
-	watched: HsPlayer = null
-) -> int:
-	var networked := p_net != null and p_net.is_running()
-
-	if networked:
-		p_net.interpolate_frame(alpha)
-
-	# Own player is drawn at the clock's render alpha, not the engine's fraction: the clock
-	# stretches its ticks while settling on the server, so the eye would stall then jump.
-	# Looked up by name so an older shell draws as before; null offline.
-	if own != null and own.controller != null:
-		own.controller.set(&"render_clock", p_net.clock if networked else null)
-
-	if p_game == null or _draw == null:
-		return 0
-
-	var period := p_game.config.beacon_period if p_game.config != null else 2.0
-	var drawn: Array = _draw.call(
-		&"present", p_game, p_game.players, own, watched, _figures, _colours, first_person, networked, delta, period
-	)
-
-	GSHumanoidFigureBatch.animate_all(drawn[1], drawn[2], drawn[3])
-	var _posed := _figures.flush()
-	return drawn[0]
-
-
 ## The sound manager the flashlight clicks play through, or null before audio is up.
 func _flash_audio_ref() -> GSNodeRef:
 	if audio == null or audio.manager == null or not audio.manager.is_inside_tree():
 		return null
 	return GSNodeRef.of_path(audio.manager.get_path())
-
-
-## The light on the eye follows the server's state (but not for 0.4 s after our own switch, which is shown at once); everybody else's beam, and ours when the camera is not our eye, comes from the crowd.
-func _present_flashlights() -> void:
-	if flash == null or not is_instance_valid(flash) or flash_crowd == null:
-		_make_flashlights()
-
-	var own_eye := not third_person and not is_spectating()
-	if _eye_light != null:
-		var _allowed: bool = _eye_light.step(flash, flash_crowd, player, game.players, camera, own_eye, game.map_doc.get("id", ""), _flash_msec)
-	_beams.place(game.players, player if own_eye else null, true,
-		Vector2(HsPlayer.EYE_HEIGHT, HsPlayer.BODY_CROUCH - 0.15), 0.0, flash_crowd)
 
 
 ## The light on the eye and the crowd that draws everybody else's, whichever is missing.

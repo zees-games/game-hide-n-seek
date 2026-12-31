@@ -515,24 +515,6 @@ func describe() -> Dictionary:
 	}
 
 
-## Everybody alive and in play moves: one native loop (hs_rows.gd), or each in turn here.
-# hot-script: the loop below runs only where the native rows cannot (an older addon or gs-sim, a subclass's own step)
-func _move_players(delta: float) -> void:
-	if _round != null and _rows.ready(players):
-		_rows.tick(_round, _tick, delta, _pre_vy)
-		return
-
-	for id: StringName in players:
-		var player: HsPlayer = players[id]
-
-		if player.is_alive() and not player.watching:
-			# Only a fall that can stomp is kept: nothing to resolve (and no hull list) on other ticks.
-			if stomp.rules.enabled and -player.controller.state.velocity.y >= stomp.rules.min_speed:
-				_pre_vy[id] = player.controller.state.velocity.y
-
-			step_against_view(id, _tick, player.simulate.bind(_tick, delta))  # perf-lint: allow dynamic_call the script loop, moved from _step
-
-
 func describe_lines() -> PackedStringArray:
 	var lines := PackedStringArray(["hideseek, round %d" % round_number])
 	var facts := describe()

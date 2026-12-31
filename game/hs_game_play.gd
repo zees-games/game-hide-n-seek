@@ -246,24 +246,6 @@ func _on_lights_asked() -> bool:
 	return HsFlashlight.starts_on(flashlight_conf(), str(map_doc.get("id", "")), map_doc)
 
 
-## The last hiders given away: everybody still hidden is marked once few enough are left or
-## little enough time is.
-## Somebody below the map has fallen. A height test, not a trigger volume: something falling
-## fast crosses a thin trigger between two ticks without ever being inside it.
-func _watch_world() -> void:
-	if map == null or map.doc.is_empty() or _round == null:
-		return
-
-	var fallen: Array[Variant] = _round.fallen(players, map.kill_height())
-
-	for id: StringName in fallen:
-		var player: HsPlayer = players[id]
-		var fall := GSDamage.make(0, player.entity_id, player.health.max_health * 10.0, null)
-		fall.tick = _tick
-		fall.context = {"why": DIED_FELL}
-		var _applied := combat.apply_damage(fall)
-
-
 ## A fall is not the end of anybody here. A hider who falls while the seekers are out is
 ## caught by it (and seeks, from the seekers' start); anybody else starts again where their side
 ## does.

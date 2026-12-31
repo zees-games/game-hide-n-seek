@@ -313,16 +313,6 @@ func door_for(eyes: Vector3, aim: Vector3, reach: float = REACH) -> int:
 	return int(_reach.call(&"door_for", eyes, aim, reach))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call an ask)
 
 
-## Whether a standing body whose feet are at [param feet] is anywhere door [param index]'s
-## panel passes through between [param from] and [param to] of the way open.
-## [param flip] as in [method panel_transform].
-func sweeps(index: int, feet: Vector3, radius: float, height: float, from: float, to: float,
-		flip: int = -1) -> bool:
-	if _state == null or index < 0:
-		return false
-	return bool(_state.call(&"sweeps", index, feet, radius, height, from, to, flip))  # perf-lint: allow dynamic_call (gs-sim is asked by name; one call a body)
-
-
 func name_of(index: int) -> String:
 	var name := str((doors[index]["spec"] as Dictionary)["name"])
 	return name if name != "" else "door %d" % index

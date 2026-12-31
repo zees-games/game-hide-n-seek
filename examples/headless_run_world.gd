@@ -490,6 +490,13 @@ func _test_joiners() -> void:
 	_finished()
 
 
+func _told(interest: HsInterest, observer: GSNetIdentity, entity: GSNetIdentity) -> bool:
+	var all: Array[GSNetIdentity] = [entity]
+	var out: Array[GSNetIdentity] = []
+	interest._evaluate_into(out, observer, all, {})
+	return out.has(entity)
+
+
 func _test_interest() -> void:
 	_section("a seeker is told nothing about the hiders while they hide")
 	var game := HsGame.new()
@@ -505,14 +512,16 @@ func _test_interest() -> void:
 	game.sides[&"u2"] = HsGame.HIDERS
 	var watcher := GSNetIdentity.new()
 	var seen := GSNetIdentity.new()
+	watcher.owner_peer_id = 1
+	seen.owner_peer_id = 2
 	seeker.add_child(watcher)
 	hider.add_child(seen)
 
 	game.phase = HsGame.Phase.HIDE
-	_check(not interest._is_relevant(watcher, seen, {}), "a hider is not in a seeker's snapshot while the hiders hide")
-	_check(interest._is_relevant(seen, watcher, {}), "a seeker is in a hider's")
+	_check(not _told(interest, watcher, seen), "a hider is not in a seeker's snapshot while the hiders hide")
+	_check(_told(interest, seen, watcher), "a seeker is in a hider's")
 	game.phase = HsGame.Phase.SEEK
-	_check(interest._is_relevant(watcher, seen, {}), "and once the seekers are let go, everybody is in everybody's")
+	_check(_told(interest, watcher, seen), "and once the seekers are let go, everybody is in everybody's")
 
 	seeker.free()
 	hider.free()

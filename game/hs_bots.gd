@@ -29,28 +29,10 @@ var _asks_prey := false
 var _asks_place := false
 
 
-static var _who: RefCounted = GSNativeHooks.make(&"GSSimSides", "no stand-in plays")
-
-
 func _init(p_game: Node = null) -> void:
 	game = p_game
 	GSNativeHooks.moved(self, GSNativeHooks.stock(self, "hs_bots.gd"), MOVED, "stand-ins' senses and steps",
 		"_hide, _seek, _visible_prey or _goal_place_for")
-
-
-## What every stand-in presses this tick: one call to gs-sim. Called by the game before the bodies move.
-func drive() -> void:
-	if _who == null or not _who.any(game.players, &"is_bot"):
-		return
-	if game.phase != 0:
-		_prepare()
-	if _brain == null and not _setup_brain():
-		return
-	if not _placed or _placed_survey != _surveyed or _placed_bake != _baked or _placed_legacy != legacy:
-		_setup_places()
-
-	for moved: Array[Variant] in _brain.tick(self):
-		_on_moved_out(moved[0], moved[1])
 
 
 func _on_moved_out(who: StringName, spawn: int) -> void:

@@ -297,7 +297,7 @@ func is_alive() -> bool:
 
 
 ## gs-sim's GSSimHideDraw: this player's figure and beacon for one frame. Everybody's together is
-## [method HsClientView.present_frame].
+## its `present`, which gs-sim's own client frame calls.
 static var _draw: Object = GSNativeHooks.make(&"GSSimHideDraw", "nobody is drawn")
 
 ## What [method _build_figure] last built the figure for; GSSimHideDraw asks again when either changes.

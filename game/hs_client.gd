@@ -377,34 +377,6 @@ func _on_death(session_id: int, _by: int, why: StringName) -> void:
 		chat.say_locally("%s is out" % who.display_name, Color(0.80, 0.82, 0.86))
 
 
-## The last seconds of the hide, beeped.
-func _present_hide() -> void:
-	if game == null or game.phase != HsGame.Phase.HIDE:
-		_beeped = -1
-		return
-
-	var second := int(ceilf(game.seconds_left()))
-
-	if second != _beeped and second <= 5 and second > 0:
-		_beeped = second
-
-		if audio != null:
-			var _heard := audio.on_countdown()
-
-
-func _present_effects(delta: float) -> void:
-	_present_flashlights()
-	if audio != null:
-		audio.listen_from(camera.global_position)
-		if platform != null and platform.slide_sounds != null and audio.steps != null:
-			audio.steps.surf_rules = platform.slide_sounds.get(&"surf_rules")
-		audio.keep_walkers(game.players.values())
-
-	if game.effects != null:
-		game.effects.viewer_position = camera.global_position
-		game.effects.advance(delta)
-
-
 func describe() -> Dictionary:
 	var out := {
 		"offline": _offline,

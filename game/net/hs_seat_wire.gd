@@ -98,24 +98,3 @@ static func _make_work() -> RefCounted:
 		made.step_by(net, &"simulate", GSFpsNetSync)
 
 	return made
-
-
-## One player, on registration or after a tick.
-# native-twin: GSSimSeatWire.pull
-static func pull(behaviour: GSNetBehaviour) -> void:
-	if seat != null:
-		seat.pull(behaviour, GSFpsNetSync.timer_scale)
-
-
-## A snapshot, onto the player it is about. A predicted player's node is not moved.
-# native-twin: GSSimSeatWire.applied
-static func applied(behaviour: GSNetBehaviour, tick: int) -> void:
-	if seat != null:
-		seat.applied(behaviour, tick, GSFpsNetSync.timer_scale, false)
-
-
-## A frame between snapshots, onto a remote player.
-# native-twin: GSSimSeatWire.interpolated
-static func interpolated(behaviour: GSNetBehaviour) -> void:
-	if seat != null:
-		seat.interpolated(behaviour, GSFpsNetSync.timer_scale)
