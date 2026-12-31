@@ -220,7 +220,7 @@ func _wire_identity() -> void:
 ## What a session looks like: what gs-platform resolved for them, or the stock person.
 ## Through the platform module's `player_for`, never the hub by a key made here: the hub keys players by their scoped profile key, which only admission knows, so `u<session>` finds nobody. Duck-typed, since a server without gs-platform is a configuration.
 func _avatar_for(session_id: int) -> GSAvatar:
-	var session := server.session_by_userid(session_id) if server != null else null
+	var session: GSClientSession = server.session_by_userid(session_id) if server != null else null
 	var platform: Object = server.modules.get_module("platform") \
 		if server != null and server.modules != null else null
 
@@ -238,7 +238,7 @@ func _avatar_for(session_id: int) -> GSAvatar:
 
 func _on_profile(event: GSEvent) -> void:
 	var session_id := event.get_int("userid")
-	var session := server.session_by_userid(session_id) if server != null else null
+	var session: GSClientSession = server.session_by_userid(session_id) if server != null else null
 	var link := bridge as HsNetBridge
 
 	if session == null or link == null:
@@ -495,7 +495,7 @@ func _wire_progress(world: HsGame) -> void:
 	# and a restart; see [HsProgress].
 	if world.progress != null:
 		world.progress.durable_key_fn = func(id: StringName) -> String:
-			var session := server.session_by_userid(HsNetBridge.session_of(id)) \
+			var session: GSClientSession = server.session_by_userid(HsNetBridge.session_of(id)) \
 				if server != null else null
 			return String(stats_feed.key_for(session)) if session != null and stats_feed != null else ""
 
@@ -530,17 +530,6 @@ func _file_app_points(userid: int) -> void:
 	var session: GSClientSession = server.session_by_userid(userid) if server != null else null
 	if session != null:
 		var _r := report_points(session, "hs_achievement")
-
-
-## This game's columns on the Tab board: the points, and which side.
-func _game_board_fields(session: Object) -> Dictionary:
-	var world := game as HsGame
-	var who: HsPlayer = world.players.get(HsNetBridge.player_key(int(session.get(&"userid")))) if world != null and session != null else null
-
-	if who == null:
-		return {}
-
-	return {"points": who.points, "team": world.team_of(who.player_id)}
 
 
 func describe() -> Dictionary:
