@@ -39,49 +39,6 @@ func _tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
 	return r
 
 
-func _participants() -> PackedStringArray:
-	var out := PackedStringArray()
-
-	for id: StringName in players:
-		out.append(String(id))
-
-	return out
-
-
-func _team_of(key: String) -> int:
-	return int(sides.get(StringName(key), 0))
-
-
-## Somebody in the gallery is up and is not in the fight; a camera on them is a camera on a wall of other spectators.
-func _is_alive(key: String) -> bool:
-	var body: HsPlayer = players.get(StringName(key))
-	return body != null and is_instance_valid(body) and body.is_alive() and not body.watching
-
-
-## The drawn position, not the node, on a world that simulates: a node moves once a tick, so a camera hung on it jitters. A mirror's remote players are written once a frame, so there the node is right, and a rider's controller is not simulated.
-func _pose_of(key: String) -> Transform3D:
-	var body: HsPlayer = players.get(StringName(key))
-
-	if body == null or not is_instance_valid(body) or body.controller == null:
-		return Transform3D.IDENTITY
-
-	var at := body.global_position
-
-	if authoritative:
-		at = body.controller.render_state().position
-
-	var state := body.controller.state
-	var basis := Basis.from_euler(Vector3(deg_to_rad(state.pitch), deg_to_rad(state.yaw), 0.0))
-	# From their own eyes, which crouch with them.
-	var eye := body.eye_position() - body.controller.state.position
-	return Transform3D(basis, at + eye)
-
-
-func _name_of(key: String) -> String:
-	var body: HsPlayer = players.get(StringName(key))
-	return body.display_name if body != null else key
-
-
 ## Somebody is out. Starts the death camera; the server's tick hands it over.
 ## [param at] is where they died; a fall is recorded at the kill height, so the camera is moved back up over it.
 func on_died(
