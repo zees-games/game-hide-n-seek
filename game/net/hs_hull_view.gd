@@ -1,4 +1,4 @@
-extends RefCounted
+extends GSSimNetHullView
 
 ## Where every other player stood on a mover's screen, for `mp_solidplayers_unlag`: this game's wiring of gs-player-controller's [GSPlayerHullView] (the ring, the resolve rule and the client's fill live there; docs/collision.md "Sharing the view").
 ## A command names how far behind its tick the sender drew the others and the snapshot pair it drew between ([HsNetCommand.view_lag_q], `view_back`, `view_span`, kept per player as `HsPlayerNet.last_view_*`). The server answers from its per-tick ring of feet, the client from the interpolator's samples of the same two ticks, so the hull a bump meets is the same one on both.
@@ -31,67 +31,3 @@ func _init(game: Object, net: GSNetManager, behaviours: Dictionary) -> void:
 ## Runs [param work] for [param mover]'s step at [param tick] with the other hulls where the mover's last command said they were drawn.
 func around(mover: StringName, tick: int, work: Callable) -> Variant:
 	return view.around(_game.body_rules, mover, _game.players, tick, work)
-
-
-## Server, after the tick's moves: every player's feet on the wire's grid. Kept while players are solid, so turning `mp_solidplayers_unlag` on finds history already there.
-func record(tick: int) -> void:
-	if not _game.body_rules.solid:
-		return
-
-	var config: Object = _game.combat.config if _game.combat != null else null
-	var max_rewind_sec: float = config.max_rewind_ms / 1000.0 if config != null else 1.0
-	view.capacity = ceili(max_rewind_sec * float(_game.tick_rate)) + 4
-	var round_tick: Object = _game._round
-	if round_tick != null:
-		view.record(tick, round_tick.feet(_game.players))
-
-
-## Client, building a command for [param tick]: the lag and bracket as this client draws the others now, kept on [param mine] (its own behaviour) for the predicted step. Leaves none when the rules are off or the interpolator is not running yet.
-func fill(command: HsNetCommand, tick: int, mine: HsPlayerNet) -> void:
-	command.view_lag_q = -1
-	command.view_back = -1
-	command.view_span = 0
-	var net := _net
-
-	if _game.body_rules.solid and _game.body_rules.unlag and net.interpolator != null and net.clock.is_synced():
-		_name_view(command, tick)
-
-	if mine != null:
-		mine.last_view_q = command.view_lag_q
-		mine.last_view_back = command.view_back
-		mine.last_view_span = command.view_span
-		mine.last_view_tick = tick
-
-
-func _name_view(command: HsNetCommand, tick: int) -> void:
-	var net := _net
-
-	var drawn: float = float(net.clock.received_tick()) + clampf(net.clock.render_alpha(), -1.0, 2.0) + net.clock.receive_slip() - net.interpolator.delay_ticks()
-	var q := GSPlayerHullView.lag_q_for(tick, drawn, HsNetCommand.MAX_VIEW_LAG_Q)
-	var pair: Vector2i = net.interpolator.bracket_at(float(tick) - float(q) * 0.25)
-	var bracket := GSPlayerHullView.bracket_for(tick, pair, HsNetCommand.VIEW_BACK_BITS, HsNetCommand.VIEW_SPAN_BITS)
-	command.view_lag_q = q
-	command.view_back = bracket[0]
-	command.view_span = bracket[1]
-
-
-## The behaviour of the player with this id, or null (a stand-in has none; neither has an id that is not one).
-func _behaviour(id: Variant) -> HsPlayerNet:
-	if typeof(id) != TYPE_STRING_NAME:
-		return null
-
-	return _behaviours.get(String(id).trim_prefix("u").to_int())
-
-
-func _snap(feet: Vector3) -> Vector3:
-	if _wire_var == null:
-		for id: StringName in _game.players:
-			var behaviour: HsPlayerNet = _behaviour(id)
-
-			if behaviour != null:
-				_wire_var = behaviour.find_var(&"net_position")
-
-				if _wire_var != null:
-					break
-
-	return _wire_var.wire_value(feet) if _wire_var != null else feet
