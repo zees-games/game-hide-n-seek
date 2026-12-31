@@ -216,11 +216,6 @@ func _touch_sampler() -> GSFpsSampler:
 	return player.sampler if _offline and player != null and player.sampler != null else _sampler
 
 
-## Whether the player is in the world for gyro: not out, not watching, not behind the cover.
-func touch_live() -> bool:
-	return player != null and not is_spectating() and not _covered()
-
-
 ## The key an action is on, as the player has it bound.
 func _key(action: StringName) -> String:
 	if settings != null and settings.bindings != null:
@@ -357,11 +352,6 @@ func open_taunts() -> void:
 func _on_taunt_picked(id: StringName) -> void:
 	if game.taunts != null and game.taunts.has(id):
 		ask_taunt(id)
-
-
-## True while the load gate covers the screen: no input, no prediction sampling.
-func _covered() -> bool:
-	return gate != null and not gate.is_open()
 
 
 ## The local world's ids are `local` for this keyboard and `u<session>` for everybody else.

@@ -91,7 +91,7 @@ func _setup(client: Node, host: Node, sampler: GSFpsSampler, rules: GSMobileRule
 			var menu_button: Button = menu_fn.call()
 			return menu_button != null and menu_button.is_visible_in_tree() and menu_button.get_global_rect().has_point(at)
 	controls.setup(sampler, layout())
-	controls.live_fn = _client_bool.bind(&"touch_live")
+	controls.live_fn = Callable(_client, &"touch_live")
 	controls.button_pressed.connect(_send.bind(true))
 	controls.button_released.connect(_send.bind(false))
 	host.add_child(controls)
@@ -135,7 +135,3 @@ func _send(id: StringName, down: bool) -> void:
 	event.action = ACTIONS[id]
 	event.pressed = down
 	Input.parse_input_event(event)
-
-
-func _client_bool(method: StringName) -> bool:
-	return is_instance_valid(_client) and _client.has_method(method) and bool(_client.call(method))

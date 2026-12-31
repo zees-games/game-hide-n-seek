@@ -161,7 +161,7 @@ func _no_touch_and_wiring(client: Node) -> void:
 	var methods: Array = []
 	for m: Dictionary in (load("res://game/hs_client_build.gd") as GDScript).get_script_method_list():
 		methods.append(m["name"])
-	_check("touch_live" in methods and "_touch_sampler" in methods, "the client carries the touch wiring")
+	_check(ClassDB.class_has_method(&"GSSimHsClient", &"touch_live") and "_touch_sampler" in methods, "the client carries the touch wiring")
 
 
 func _tap(controls: GSMobileControls, index: int, pos: Vector2, pressed: bool) -> void:
