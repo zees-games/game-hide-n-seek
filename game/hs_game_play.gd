@@ -246,69 +246,6 @@ func _on_lights_asked() -> bool:
 	return HsFlashlight.starts_on(flashlight_conf(), str(map_doc.get("id", "")), map_doc)
 
 
-## A living player switches their light, on any side. Refused where the map or the config disallows it. Server side.
-func toggle_flashlight(id: StringName) -> bool:
-	var player: HsPlayer = players.get(id)
-	var cfg := flashlight_conf()
-
-	if player == null or not player.is_alive() or player.watching \
-			or not GSFlashlightRules.allowed_on(cfg, str(map_doc.get("id", ""))):
-		return false
-
-	player.flashlight = not player.flashlight
-	return true
-
-
-## A hider taunts, by choice. [param taunt_id] empty picks one. Server side.
-func taunt(id: StringName, taunt_id: StringName = &"") -> bool:
-	var player: HsPlayer = players.get(id)
-
-	if player == null or not player.is_alive() or player.watching or team_of(id) != HIDERS:
-		return false
-
-	# Taunts start with the seek. A seeker cannot move yet, so a taunt during the hide is no
-	# risk; and the seeker's client is told nothing about where the hiders are then, so it
-	# would play the sound from wherever it last saw them, which is the wrong place.
-	if phase != Phase.SEEK:
-		refused.emit(id, "Taunts start when the seekers are let go.")
-		return false
-
-	var may := taunts.may_taunt(id, _now())
-
-	if not may.ok:
-		refused.emit(id, may.error.message)
-		return false
-
-	var played := taunts.taunt(id, _now(), taunt_id, false, _tick)
-
-	if played.is_empty():
-		return false
-
-	player.points += int(played["points"])
-	player.taunting_id = played["id"]
-
-	if progress != null:
-		progress.on_taunted(id, false)
-
-	taunted.emit(id, played["id"], false)
-	bots.on_taunted(id)
-	return true
-
-
-## Every hider standing still too long, made to taunt; and the meter on the way there.
-func _on_taunt_due(id: StringName, now: float) -> void:
-	var player: HsPlayer = players[id]
-	var played := taunts.taunt(id, now, &"", true, _tick + int(player.entity_id % 997))
-	if played.is_empty():
-		return
-	player.points += int(played["points"])
-	player.taunting_id = played["id"]
-	if progress != null:
-		progress.on_taunted(id, true)
-	taunted.emit(id, played["id"], true)
-	bots.on_taunted(id)
-
-
 ## The last hiders given away: everybody still hidden is marked once few enough are left or
 ## little enough time is.
 ## Somebody below the map has fallen. A height test, not a trigger volume: something falling
