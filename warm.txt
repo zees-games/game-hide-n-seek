@@ -363,7 +363,6 @@ addons/gs_net/gs_net_manager_ack.gd
 addons/gs_net/gs_net_manager_receive.gd
 addons/gs_net/gs_net_manager_send.gd
 addons/gs_net/gs_net_manager_state.gd
-addons/gs_net/gs_net_manager_wire.gd
 addons/gs_net/interest/gs_net_interest.gd
 addons/gs_net/interest/gs_net_interest_distance.gd
 addons/gs_net/interest/gs_net_interest_grid.gd
@@ -383,7 +382,6 @@ addons/gs_net/replication/gs_net_registry.gd
 addons/gs_net/replication/gs_net_sim_codec.gd
 addons/gs_net/replication/gs_net_spawner.gd
 addons/gs_net/replication/gs_net_var.gd
-addons/gs_net/snapshot/gs_net_interp_track.gd
 addons/gs_net/snapshot/gs_net_interpolator.gd
 addons/gs_net/snapshot/gs_net_snapshot_batch.gd
 addons/gs_net/stats/gs_net_stats.gd
@@ -443,7 +441,6 @@ addons/gs_player_char/nodes/gs_player_ragdoll_state.gd
 addons/gs_player_char/nodes/gs_player_ragdolls.gd
 addons/gs_player_char/nodes/gs_ragdoll_scan.gd
 addons/gs_player_controller/core/gs_player_body_rules.gd
-addons/gs_player_controller/core/gs_player_hull_rewind.gd
 addons/gs_player_controller/core/gs_player_hull_view.gd
 addons/gs_player_controller/core/gs_player_intent.gd
 addons/gs_player_controller/core/gs_player_view_rules.gd
@@ -631,7 +628,6 @@ game/hs_hud.gd
 game/hs_map.gd
 game/hs_map_config.gd
 game/hs_map_doc.gd
-game/hs_map_drop.gd
 game/hs_materials.gd
 game/hs_native.gd
 game/hs_paths.gd
