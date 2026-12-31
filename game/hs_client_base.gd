@@ -1,4 +1,4 @@
-extends Node
+extends GSSimHsClient
 ## The constants, state and Tab board of [HsClient] (its base layer, split off for size); never used on its own.
 
 const HsSimHost := preload("hs_sim_host.gd")

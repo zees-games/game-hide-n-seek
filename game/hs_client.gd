@@ -377,37 +377,6 @@ func _on_death(session_id: int, _by: int, why: StringName) -> void:
 		chat.say_locally("%s is out" % who.display_name, Color(0.80, 0.82, 0.86))
 
 
-func _physics_process(delta: float) -> void:
-	if _client_frame != null:
-		_client_frame.input_hide_seek(self, delta, HsBindings.USE, HsPlayer.USE_BUTTON)
-
-
-func _process(delta: float) -> void:
-	if touch != null:
-		touch.sync(_touch_sampler(), platform != null and platform.is_input_blocked())
-	var _shown := present_frame(net, game, player, not third_person, delta, -1.0, _watched_through_eyes())
-	_present_hide()
-	if audio != null and audio.ambient != null and camera != null and camera.is_inside_tree() and game.physics != null:
-		audio.ambient.follow_roof(delta, camera.global_position, camera.get_world_3d().direct_space_state, game.physics.mask_of([&"world"]))
-
-	if camera == null or player == null:
-		return
-
-	if _drive_spectator_camera():
-		_present_effects(delta)
-		return
-
-	# First person follows a crouch down, as the server's eye does for the sight rule.
-	var eye_height := _rig_height if third_person else player.eye_position().y - player.controller.state.position.y
-	if _eyes == null:
-		_eyes = GSNativeHooks.make(&"GSSimEyeRig", "the camera does not follow the player")
-	if _eyes != null:
-		var rig: Node3D = _arm if _arm != null and is_instance_valid(_arm) else camera
-		var _speed: float = _eyes.place(player, rig, eye_height, Vector2.ZERO, true)
-
-	_present_effects(delta)
-
-
 ## The last seconds of the hide, beeped.
 func _present_hide() -> void:
 	if game == null or game.phase != HsGame.Phase.HIDE:
