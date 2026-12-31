@@ -65,7 +65,6 @@ func _test_the_client() -> void:
 
 	_client_theme(client, hud, strip)
 	await _client_ragdoll(client, world)
-	_client_death_codec()
 	await _client_door_prompt(client, world, hud)
 	remove_child(client)
 	client.free()
@@ -218,19 +217,6 @@ func _part_floors(rag: GSPlayerRagdoll) -> Dictionary:
 		if not hit.is_empty():
 			out[part] = (hit["position"] as Vector3).y
 	return out
-
-
-func _client_death_codec() -> void:
-	var fall := GSPlayerDeath.new()
-	fall.reaction = &"face_plant"
-	fall.roll_seed = 1234
-	fall.direction = Vector3(1, 0, 0)
-	var died := HsEvents.read_death(GSNetReader.new(HsEvents.write_death(5, 6, HsGame.DIED_SLAIN, fall)))
-	var carried: GSPlayerDeath = died.get("death")
-	_check(bool(died["ok"]) and carried != null and carried.reaction == &"face_plant" and carried.roll_seed == 1234
-		and carried.direction.distance_to(Vector3(1, 0, 0)) < 0.02, "a DEATH carries the fall the server picked")
-	var bare := HsEvents.read_death(GSNetReader.new(HsEvents.write_death(5, 6, HsGame.DIED_SLAIN)))
-	_check(bool(bare["ok"]) and not bare.has("death"), "and one without a fall still reads")
 
 
 ## A hider in front of a door is prompted with the use key as bound; then the pack's gs-ui floor.

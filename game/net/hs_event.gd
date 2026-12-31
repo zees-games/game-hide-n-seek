@@ -31,9 +31,5 @@ static func fits() -> bool:
 	return int(HsEvents.Kind.values().max()) < (1 << KIND_BITS)
 
 
-func reader() -> GSNetReader:
-	return GSNetReader.new(body)
-
-
 func _to_string() -> String:
 	return "HsEvent(%s, %d bytes)" % [HsEvents.kind_name(kind), body.size()]

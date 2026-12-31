@@ -5,7 +5,7 @@ extends "headless_net_base.gd"
 ## Sections and checks are both counted.
 
 const SECTIONS := 18
-const CHECKS := 101
+const CHECKS := 92
 
 
 func _ready() -> void:
@@ -42,50 +42,9 @@ func _run() -> void:
 
 
 
-## Every encoder against its decoder. Nothing checks that two ends of a serialisation are
-## inverses for you: gs-moderation once wrote "voice muted" and read back a warning.
+## What the envelopes hold. The bodies themselves are gs-sim's; the connected sections below read every one.
 func _test_the_codec() -> void:
-	_section("every event decodes to what was encoded")
-
-	var hello := HsEvents.read_hello(GSNetReader.new(HsEvents.write_hello(SESSION, 64, 1234, 40.0, 240.0, 2.0, 60.0)))
-	_check(bool(hello["ok"]) and int(hello["player_id"]) == SESSION
-		and absf(float(hello["round_seconds"]) - 240.0) < 0.1 and absf(float(hello["hide_seconds"]) - 40.0) < 0.05
-		and absf(float(hello["beacon_period"]) - 2.0) < 0.02 and absf(float(hello["taunt_range"]) - 60.0) < 0.2,
-		"HELLO", str(hello))
-
-	var doc := HsCatalogue.practice()
-	var sent := HsEvents.read_map(GSNetReader.new(HsEvents.write_map(HsMapDoc.encode(doc))))
-	var decoded := HsMapDoc.decode(sent["encoded"]) if bool(sent["ok"]) else GSResult.fail(GSError.CODE_PARSE, "no map")
-	_check(decoded.ok and HsMapDoc.digest(decoded.value) == HsMapDoc.digest(doc), "MAP carries the document whole")
-
-	var join := HsEvents.read_join(GSNetReader.new(HsEvents.write_join(SESSION, 9, "Ada", HsGame.SEEKERS, null)))
-	_check(bool(join["ok"]) and int(join["team"]) == HsGame.SEEKERS, "JOIN carries the side", str(join.get("team")))
-
-	var round_info := HsEvents.read_round(GSNetReader.new(HsEvents.write_round(3, false, HsGame.HIDERS, "time: 2 stayed hidden")))
-	_check(bool(round_info["ok"]) and int(round_info["winner"]) == HsGame.HIDERS
-		and str(round_info["why"]) == "time: 2 stayed hidden", "ROUND carries the winning side and the sentence")
-
-	var taunt := HsEvents.read_taunt(GSNetReader.new(HsEvents.write_taunt(SESSION, &"laugh", true)))
-	_check(bool(taunt["ok"]) and taunt["taunt_id"] == &"laugh" and bool(taunt["forced"]), "TAUNT", str(taunt))
-
-	var got := HsEvents.read_caught(GSNetReader.new(HsEvents.write_caught(SESSION, 900001, HsGame.CAUGHT_SIGHT)))
-	var fell := HsEvents.read_caught(GSNetReader.new(HsEvents.write_caught(SESSION, 0, HsGame.CAUGHT_FELL)))
-	_check(bool(got["ok"]) and int(got["by"]) == 900001 and got["how"] == HsGame.CAUGHT_SIGHT
-		and bool(fell["ok"]) and int(fell["by"]) == 0 and fell["how"] == HsGame.CAUGHT_FELL,
-		"CAUGHT carries who, by whom (or nobody) and how", "%s, %s" % [got, fell])
-
-	var toys := HsEvents.read_toys(GSNetReader.new(HsEvents.write_toys(&"hs_camp", PackedInt64Array([7, 300, 9001]))))
-	_check(bool(toys["ok"]) and toys["map_id"] == &"hs_camp" and toys["ids"] == PackedInt64Array([7, 300, 9001]),
-		"TOYS carries the map and its toys' ids in order", str(toys))
-
-	var asked := HsEvents.read_ask_taunt(GSNetReader.new(HsEvents.write_ask_taunt(&"whistle")))
-	_check(bool(asked["ok"]) and asked["taunt_id"] == &"whistle", "a taunt request")
-
-	var clock := HsEvents.read_clock(GSNetReader.new(HsEvents.write_clock(2, 12.5, 40.25, HsGame.Phase.SEEK, 3, 1, true)))
-	_check(bool(clock["ok"]) and int(clock["phase"]) == HsGame.Phase.SEEK
-		and absf(float(clock["seek_elapsed"]) - 40.25) < 0.1 and int(clock["hiders"]) == 3
-		and int(clock["seekers"]) == 1, "CLOCK", str(clock))
-
+	_section("every kind and the largest map fit their messages")
 	_codec_map_sizes()
 
 	# A kind goes out in a fixed field the writer masks without a word, so one past it aliases a smaller kind.
@@ -104,21 +63,21 @@ func _codec_map_sizes() -> void:
 	# The largest MAP a reader accepts must survive the event's own body cap: at 4096 a 4100-byte map was read back as no bytes, silently.
 	var biggest := PackedByteArray()
 	biggest.resize(HsEvents.MAP_BYTES)
-	var outgoing := HsEvent.new(HsEvents.Kind.MAP, HsEvents.write_map(biggest))
+	var outgoing := HsEvent.new(HsEvents.Kind.MAP, _map_body(biggest))
 	var wire := GSNetWriter.new()
 	outgoing._write(wire)
 	var incoming := HsEvent.new()
 	incoming._read(GSNetReader.new(wire.to_bytes()))
-	var carried := HsEvents.read_map(incoming.reader())
-	_check(bool(carried["ok"]) and (carried["encoded"] as PackedByteArray).size() == HsEvents.MAP_BYTES,
-		"a MAP as large as a reader accepts fits in an event", "%d of %d bytes" % [(carried["encoded"] as PackedByteArray).size(), HsEvents.MAP_BYTES])
+	var carried := GSNetReader.new(incoming.body).read_bytes(HsEvents.MAP_BYTES)
+	_check(carried.size() == HsEvents.MAP_BYTES,
+		"a MAP as large as a reader accepts fits in an event", "%d of %d bytes" % [carried.size(), HsEvents.MAP_BYTES])
 
 	# A map has no size limit: past one message it goes in MAP_PARTs, each one an event, joined whole.
 	var large := PackedByteArray()
 	large.resize(HsMapDoc.PART_BYTES * 3 + 5)
 	for i in large.size():
 		large[i] = (i * 31 + 7) & 0xff
-	var parts := HsEvents.write_map_parts(large, HsMapDoc.PART_BYTES)
+	var parts := _map_parts(large, HsMapDoc.PART_BYTES)
 	var joined := PackedByteArray()
 	var parts_ok := parts.size() == 4
 	for part in parts:
@@ -127,12 +86,40 @@ func _codec_map_sizes() -> void:
 		sent_part._write(part_wire)
 		var got_part := HsEvent.new()
 		got_part._read(GSNetReader.new(part_wire.to_bytes()))
-		var piece := HsEvents.read_map_part(got_part.reader())
-		parts_ok = parts_ok and got_part.kind == HsEvents.Kind.MAP_PART and bool(piece["ok"]) and int(piece["total"]) == large.size()
-		joined.append_array(piece["chunk"])
-	_check(parts_ok and joined == large and HsEvents.write_map_parts(PackedByteArray([1, 2]), HsMapDoc.PART_BYTES)[0][0] == HsEvents.Kind.MAP,
+		var piece := GSNetReader.new(got_part.body)
+		var _index := piece.read_varint()
+		var _count := piece.read_varint()
+		var total := piece.read_varint()
+		joined.append_array(piece.read_bytes(HsEvents.MAP_BYTES))
+		parts_ok = parts_ok and got_part.kind == HsEvents.Kind.MAP_PART and piece.ok() and total == large.size()
+	_check(parts_ok and joined == large and _map_parts(PackedByteArray([1, 2]), HsMapDoc.PART_BYTES)[0][0] == HsEvents.Kind.MAP,
 		"a map past one message goes in MAP_PARTs that join whole; a small one is one MAP", "%d parts, %d of %d bytes" % [parts.size(), joined.size(), large.size()])
 
+
+
+func _map_body(encoded: PackedByteArray) -> PackedByteArray:
+	var w := GSNetWriter.new()
+	w.write_bytes(encoded)
+	return w.to_bytes()
+
+
+## A map as the pieces a server sends: `[kind, body]` each, one MAP when it fits in [param part_bytes].
+func _map_parts(encoded: PackedByteArray, part_bytes: int) -> Array:
+	if encoded.size() <= part_bytes:
+		return [[HsEvents.Kind.MAP, _map_body(encoded)]]
+
+	var count := ceili(float(encoded.size()) / float(part_bytes))
+	var out := []
+
+	for index in count:
+		var w := GSNetWriter.new()
+		w.write_varint(index)
+		w.write_varint(count)
+		w.write_varint(encoded.size())
+		w.write_bytes(encoded.slice(index * part_bytes, mini((index + 1) * part_bytes, encoded.size())))
+		out.append([HsEvents.Kind.MAP_PART, w.to_bytes()])
+
+	return out
 
 
 func _build() -> bool:
@@ -449,7 +436,7 @@ func _test_a_client_without_the_map() -> void:
 
 	# The MAP arrives late, and in pieces (a map larger than one message goes as MAP_PARTs; a
 	# small piece size makes this one several): the same mirrors are handed the toys, nothing registered again.
-	var pieces := HsEvents.write_map_parts(HsMapDoc.encode(_server_game.map.doc), 512)
+	var pieces := _map_parts(HsMapDoc.encode(_server_game.map.doc), 512)
 	for piece in pieces:
 		_server_bridge._tell(CLIENT_PEER, piece[0], piece[1])
 	await _steps(6)
