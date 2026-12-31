@@ -434,11 +434,6 @@ func _bind_bot_console() -> void:
 		GSLog.result(CHANNEL, "bot difficulty from the command line", GSBotSettings.of(game).set_difficulty(args[index + 1]))
 
 
-func is_spectating() -> bool:
-	return player != null and game != null and game.spectate != null \
-		and game.spectate.is_spectating(player.player_id)
-
-
 ## Where a roster row's player stands, for gs-game's look-to-gag key (G, K).
 func _look_position(row: Dictionary) -> Variant:
 	if game == null:

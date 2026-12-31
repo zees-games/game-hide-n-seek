@@ -1,65 +1,9 @@
 extends "hs_client_build.gd"
 
-## The client's view: spectating, the free camera and the per-frame presentation of every body.
-
-
-func _watched_through_eyes() -> HsPlayer:
-	if not is_spectating():
-		return null
-
-	var mode := game.spectate.mode_of(player.player_id)
-
-	if mode != GSSpectatorView.Mode.FIRST_PERSON and mode != GSSpectatorView.Mode.FREEZE_CAM:
-		return null
-
-	return game.players.get(StringName(game.spectate.watching(player.player_id)))
-
 
 ## The spectator's camera while out, in gs-sim's `GSSimClientFrame`; whether it took the camera.
 func _drive_spectator_camera() -> bool:
 	return _client_frame != null and _client_frame.spectator_camera(self, HsBindings.ROAM)
-
-
-## The free-roam key: into a free camera while out, and back onto a player from it. On a
-## connected client the server decides (it owns the mode, and says no with a notice when
-## `mp_freeroam 0` or `mp_forcecamera` forbids it); offline the local world is the server.
-func toggle_roam() -> void:
-	if not is_spectating():
-		return
-
-	_free_cam = null
-	_roam_look = Vector2.ZERO
-
-	if bridge != null:
-		bridge.ask_roam()
-		return
-
-	var res := game.spectate.toggle_roam(player.player_id)
-
-	if not res.ok and chat != null:
-		chat.notice(res.error.message)
-
-
-func is_roaming() -> bool:
-	return game != null and game.spectate != null and player != null \
-		and game.spectate.is_roaming(player.player_id)
-
-
-func spectate_step(direction: int) -> void:
-	if audio != null:
-		var _heard := audio.click()
-
-	if bridge != null:
-		bridge.ask_spectate(direction)
-		return
-
-	if game == null or game.spectate == null or player == null:
-		return
-
-	var moved := game.spectate.step(player.player_id, direction)
-
-	if not moved.ok and chat != null:
-		chat.notice(moved.error.message)
 
 
 ## gs-sim's GSSimHideDraw: where everybody is drawn, their figures and their beacons, in one call a frame.
