@@ -406,7 +406,6 @@ game/net/hs_events.gd::write_map_parts::alloc	3
 game/net/hs_events.gd::write_map_parts::untyped_array	1
 game/net/hs_hull_view.gd::<members>::untyped_array	1
 game/net/hs_hull_view.gd::_init::untyped_array	1
-game/net/hs_hull_view.gd::_view_of::alloc	1
 game/net/hs_hull_view.gd::record::alloc	1
 game/net/hs_interest.gd::_is_relevant::untyped_array	1
 game/net/hs_net_bridge.gd::_apply_hello::dynamic_call	1
