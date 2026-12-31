@@ -392,22 +392,6 @@ func _apply_round(reader: GSNetReader) -> void:
 		)
 
 
-func _apply_spectate(reader: GSNetReader) -> void:
-	var view := HsEvents.read_spectate(reader)
-
-	if bool(view["ok"]) and game.spectate != null:
-		game.spectate.apply_view(
-			player_key(int(view["viewer"])),
-			int(view["mode"]),
-			player_key(int(view["target"])) if int(view["target"]) != 0 else &"",
-			player_key(int(view["killer"])) if int(view["killer"]) != 0 else &"",
-			view["death_at"]
-		)
-		spectate_received.emit(
-			int(view["viewer"]), int(view["mode"]), int(view["target"])
-		)
-
-
 func _apply_hello(reader: GSNetReader) -> void:
 	var hello := HsEvents.read_hello(reader)
 

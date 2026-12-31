@@ -380,15 +380,6 @@ func ask_say(channel_id: StringName, text: String) -> void:
 	_ask(HsEvents.Ask.SAY, HsEvents.write_say(channel_id, text))
 
 
-## Out, and asking to watch somebody else: +1 next, -1 previous, 0 the other camera.
-func ask_spectate(direction: int) -> void:
-	_ask(HsEvents.Ask.SPECTATE, HsEvents.write_ask_spectate(direction))
-
-
-func ask_roam() -> void:
-	_ask(HsEvents.Ask.ROAM, HsEvents.write_ask_roam())
-
-
 ## Switch the flashlight. The server owns on/off and answers in the player's replicated state.
 func ask_flashlight() -> void:
 	_ask(HsEvents.Ask.FLASHLIGHT, PackedByteArray([0]))
