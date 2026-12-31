@@ -29,9 +29,3 @@ func _wire_layout() -> PackedFloat64Array:
 
 func _wire_names() -> PackedStringArray:
 	return stock_names()
-
-
-func _equals(other: GSNetInput) -> bool:
-	var them := other as HsNetCommand
-	return them != null and move.equals(them.move) \
-			and view_lag_q == them.view_lag_q and view_back == them.view_back and view_span == them.view_span
