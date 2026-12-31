@@ -156,10 +156,8 @@ game/hs_game_play.gd::_advance_holds::hot_gdscript	2
 game/hs_game_play.gd::_advance_taunts::hot_gdscript	15
 game/hs_game_play.gd::_advance_toys::hot_gdscript	7
 game/hs_game_play.gd::_advance_use::hot_gdscript	16
-game/hs_game_play.gd::_carry::hot_gdscript	3
 game/hs_game_play.gd::_draw_sides::hot_gdscript	41
 game/hs_game_play.gd::_hold::hot_gdscript	6
-game/hs_game_play.gd::_launch::hot_gdscript	3
 game/hs_game_play.gd::_respawn_the_fallen::hot_gdscript	17
 game/hs_game_play.gd::_watch_world::hot_gdscript	9
 game/hs_game_play.gd::apply_door::hot_gdscript	2

@@ -34,51 +34,24 @@ var _unthrown_tick: int = -1
 
 
 ## Whether a toy throws this person on [param tick], asked before it: the state must not change in between.
-# hot-script: asks gs-props once a tick whether a toy throws them
+## gs-sim answers this and the two hooks below itself (`walk_hooks.rs`) and calls them only on a class that overrides them;
+## a parent call from such a class lands here.
 func is_thrown(tick: int) -> bool:
-	if not launcher.is_valid() or state.mode != GSFpsState.Mode.GROUND:
-		return false
-	var thrown: Dictionary = launcher.call(state.position, state.velocity)  # perf-lint: allow all the hook's own look, made here instead
-	if not thrown.is_empty():
-		return true
-	_unthrown_tick = tick
-	return false
+	return GSSimToyWalk.is_thrown(self, tick)
 
 
-## The trampolines and pads, before the move: a pure function of where the toys stand, on
-## every end that simulates this person, so a predicting client is thrown on the very tick the
-## server throws it. AIR at once, as a jump leaves the ground, or the motor snaps them back.
+## The trampolines and pads, before the move: a pure function of where the toys stand, on every end that simulates this
+## person, so a predicting client is thrown on the very tick the server throws it.
 func _on_pre_simulate(tick: int, _delta: float) -> void:
-	if tick == _unthrown_tick:
-		_unthrown_tick = -1
-		return
-	if not launcher.is_valid() or state.mode != GSFpsState.Mode.GROUND:
-		return
-	var thrown: Dictionary = launcher.call(state.position, state.velocity)
-	if thrown.is_empty():
-		return
-	state.velocity = thrown["velocity"]
-	state.mode = GSFpsState.Mode.AIR
-	state.time_since_grounded = 1000.0
-	if not is_replaying():
-		bounced.emit(int(thrown["index"]))
+	GSSimToyWalk.before(self, tick)
 
 
-## `func(feet: Vector3, delta: float, ground_id: int) -> Dictionary`: how far a turning
-## roundabout under the feet carries this person this tick, `{offset, yaw, index}`, or empty.
-## The game's ([method HsGame._carry], gs-props' `carry_for`).
+## `func(feet: Vector3, delta: float, ground_id: int) -> Dictionary`: how far a turning roundabout under the feet carries
+## this person this tick, `{offset, yaw, index}`, or empty. The game's ([method HsGame._carry], gs-props' `carry_for`).
 var carrier: Callable = Callable()
 
 
-## A roundabout's rider goes round with it, after the move, on every end that simulates this person: a rotation about the hub. Written into the state as well as the body, since the next move starts from `state.position`.
-## A client carries its own player by the spin it measures from the poses shown. The view is not turned: a command's yaw is the player's.
+## A roundabout's rider goes round with it, after the move, on every end that simulates this person: a rotation about the
+## hub. A client uses the spin it measures from the poses shown. The view is not turned: a command's yaw is the player's.
 func _on_post_simulate(_tick: int, delta: float) -> void:
-	if not carrier.is_valid() or not state.is_grounded():
-		return
-	var carried: Dictionary = carrier.call(state.position, delta, state.ground_id)
-	var offset: Vector3 = carried.get("offset", Vector3.ZERO)
-	if offset == Vector3.ZERO:
-		return
-	state.position += offset
-	if _body_node != null:
-		_body_node.global_position = state.position
+	GSSimToyWalk.after(self, delta)

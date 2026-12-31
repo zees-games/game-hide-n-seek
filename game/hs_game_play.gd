@@ -202,22 +202,6 @@ func _hold(player: HsPlayer, seconds: float) -> void:
 const TOY_REACH := 2.3
 
 
-## The trampolines and bounce pads, for every player's movement on both ends
-## ([member HsController.launcher]): `{velocity, index}` or empty.
-func _launch(feet: Vector3, velocity: Vector3) -> Dictionary:
-	if map == null or map.toys == null:
-		return {}
-	return map.toys.launch_for(feet, velocity)
-
-
-## A turning roundabout under a person, for their movement on both ends
-## ([member HsController.carrier]): `{offset, yaw, index}` or empty.
-func _carry(feet: Vector3, delta: float, ground_id: int) -> Dictionary:
-	if map == null or map.toys == null:
-		return {}
-	return map.toys.carry_for(feet, delta, ground_id)
-
-
 ## A person thrown by a toy: its count goes up, which every client hears. Server side.
 func _on_bounced(index: int) -> void:
 	if authoritative and map != null and map.toys != null:

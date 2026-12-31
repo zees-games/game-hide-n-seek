@@ -136,8 +136,6 @@ game/hs_client_view.gd::_present_flashlights::dynamic_call	1
 game/hs_client_view.gd::_watched_through_eyes::alloc	1
 game/hs_config.gd::describe::untyped_array	1
 game/hs_config.gd::validate::string_build	3
-game/hs_controller.gd::_on_post_simulate::untyped_array	1
-game/hs_controller.gd::_on_pre_simulate::untyped_array	1
 game/hs_doors.gd::_draw::string_build	3
 game/hs_doors.gd::_draw::untyped_array	1
 game/hs_doors.gd::build::untyped_array	1
@@ -158,13 +156,9 @@ game/hs_game_play.gd::_advance_catching::alloc	1
 game/hs_game_play.gd::_advance_flashlights::dynamic_call	1
 game/hs_game_play.gd::_advance_flashlights::string_build	1
 game/hs_game_play.gd::_advance_taunts::emit_in_loop	1
-game/hs_game_play.gd::_carry::alloc	1
-game/hs_game_play.gd::_carry::untyped_array	1
 game/hs_game_play.gd::_draw_sides::alloc	6
 game/hs_game_play.gd::_draw_sides::string_build	2
 game/hs_game_play.gd::_draw_sides::untyped_array	1
-game/hs_game_play.gd::_launch::alloc	1
-game/hs_game_play.gd::_launch::untyped_array	1
 game/hs_game_play.gd::_respawn_the_fallen::alloc	1
 game/hs_game_play.gd::_watch_world::alloc	1
 game/hs_game_play.gd::catch::alloc	1

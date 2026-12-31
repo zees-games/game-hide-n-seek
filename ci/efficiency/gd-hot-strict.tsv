@@ -2,7 +2,6 @@
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
 game/hs_catalogue.gd::holds::unported_gdscript	2
 game/hs_client.gd::_adopt::unported_gdscript	13
-game/hs_controller.gd::is_thrown::unported_gdscript	7
 game/hs_game.gd::_move_players::unported_gdscript	9
 game/hs_game.gd::remove_player::unported_gdscript	24
 game/hs_game_state.gd::_lay_out_map::unported_gdscript	19
