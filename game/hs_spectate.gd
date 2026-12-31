@@ -37,19 +37,3 @@ func _tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
 	r.cycle_includes_dead = false
 	r.delay_ticks = 0
 	return r
-
-
-## Somebody is out. Starts the death camera; the server's tick hands it over.
-## [param at] is where they died; a fall is recorded at the kill height, so the camera is moved back up over it.
-func on_died(
-	player_id: StringName, by: StringName, fell: bool, at: Vector3, deck_height: float, tick: int
-) -> void:
-	if manager == null or not authoritative:
-		return
-
-	var where := at
-
-	if fell:
-		where = Vector3(at.x, deck_height + DROP_CAM_RISE - 2.0, at.z)
-
-	death(String(player_id), where, String(by), tick)
