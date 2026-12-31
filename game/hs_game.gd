@@ -480,36 +480,9 @@ func remove_player(player_id: StringName) -> void:
 
 
 
-func _physics_process(delta: float) -> void:
-	if not authoritative or match_node == null or external_tick:
-		return
-
-	simulate(delta)
-
-
-## One tick, counted by this world. What an offline client and the suite use.
-func simulate(delta: float) -> void:
-	_tick += 1
-	_step(delta)
-
-
-## One tick, numbered by the netcode. What the bridge uses.
-func tick_once(tick: int) -> void:
-	if match_node == null:
-		return
-
-	_tick = tick
-	_step(delta_for_tick())
-
-
 ## After everybody moved: a player who came down onto another's head hurts them (cvars `sv_stomp*`, off by
 ## default), and bounces. Server-side; a client sees the health arrive.
 # native-twin: GSSimHideRound.resolve_stomps
-func _resolve_stomps() -> void:
-	if _round != null:
-		_round.resolve_stomps(self, _pre_vy, HsPlayer, GSStomp)
-
-
 ## [param player] came down on [param victim_id]: the damage, and the bounce when it was taken.
 func _on_stomped(player: HsPlayer, victim_id: int) -> void:
 	if not player.is_alive():
@@ -524,42 +497,6 @@ func _on_stomped(player: HsPlayer, victim_id: int) -> void:
 
 	if not hit.refused and stomp.rules.bounce > 0.0:
 		state.velocity.y = stomp.rules.bounce
-
-
-func _step(delta: float) -> void:
-	_respawn_the_fallen()
-	if _clock != null:
-		_clock.hide_seek(self, delta, _round, MAP_TUNING)
-	_advance_holds()
-	_drive_bots()
-	_advance_use()
-	_advance_doors()
-
-	_move_players(delta)
-	_resolve_stomps()
-
-	_advance_toys(delta)
-
-	_watch_world()
-	_advance_catching(delta)
-	_advance_taunts()
-	_advance_beacons()
-	_advance_flashlights()
-
-	if combat != null:
-		combat.tick(_tick, delta)
-
-	if spectate != null:
-		spectate.advance(_tick)
-
-	if sides_are_playable() or phase != Phase.IDLE:
-		match_node.tick(_tick)
-
-
-
-## What every stand-in presses this tick: [code]hs_bots.gd[/code].
-func _drive_bots() -> void:
-	bots.drive()
 
 
 func describe() -> Dictionary:

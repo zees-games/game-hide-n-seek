@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimHsGame
 ## The constants, signals and exported state of [HsGame] (its base layer, split off for size); never used on its own.
 
 const HsAmbience := preload("hs_ambience.gd")
@@ -8,6 +8,7 @@ const HsMap := preload("hs_map.gd")
 const HsMapDoc := preload("hs_map_doc.gd")
 const HsSpawnEdit := preload("hs_spawn_edit.gd")
 const HsPaths := preload("hs_paths.gd")
+const StompScript := GSStomp
 const HsPlayer := preload("hs_player.gd")
 const HsProgress := preload("hs_progress.gd")
 const HsProps := preload("hs_props.gd")

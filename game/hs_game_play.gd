@@ -133,22 +133,6 @@ func _draw_sides() -> void:
 ## Who is caught this tick: by a touch, by being watched, or both, as the server is set.
 ## A touch is two capsules within tag_range with no wall between (the wall test stops a tag through a partition).
 ## Being watched is a meter that drains when nobody watches, so breaking line of sight is the answer.
-func _advance_catching(delta: float) -> void:
-	if phase != Phase.SEEK:
-		return
-
-	if _round == null:
-		return
-
-	var bound := _bind_catching()
-	var flags := 0
-	if config.catches_by_touch():
-		flags |= 1 | (4 if _own_toucher else 0)
-	if config.catches_by_sight():
-		flags |= 2 | (8 if _own_watcher else 0)
-	_round.catching(self, _player_rows if bound else null, _catch_table if bound else null, players, sides, HsPlayer, loading_fn, flags, delta / maxf(config.sight_seconds, 0.05), delta * config.sight_decay)
-
-
 ## GSSimHideRound found [param id] caught by [param by], by sight or by touch.
 func _on_caught_by(id: StringName, by: StringName, sight: bool) -> void:
 	var _caught := catch(id, by, CAUGHT_SIGHT if sight else CAUGHT_TAG)
@@ -215,11 +199,6 @@ func _hold(player: HsPlayer, seconds: float) -> void:
 
 
 ## Lets go of every seeker whose hold has run out.
-func _advance_holds() -> void:
-	if _round != null:
-		_round.holds(players, sides, _now(), phase == Phase.HIDE, HsController.HOLD)
-
-
 ## Everybody's hand on the doors: a use is the use key going down in front of one, made an edge
 ## here from the held state (the key rides in every input packet, so a use is never a round trip
 ## behind it), and every door is posed for this tick before anybody moves against it.
@@ -379,11 +358,6 @@ func flashlight_conf() -> GSFlashlightConfig:
 
 ## A new map sets everybody's light by the map (dark ones start lit). Server side.
 # native-twin: GSSimHideRound.light_up
-func _advance_flashlights() -> void:
-	if authoritative and _round != null:
-		_round.light_up(self, players)
-
-
 ## Whether whoever's light the map now sets starts with it on: asked once for all of them.
 func _on_lights_asked() -> bool:
 	return HsFlashlight.starts_on(flashlight_conf(), str(map_doc.get("id", "")), map_doc)
@@ -439,51 +413,21 @@ func taunt(id: StringName, taunt_id: StringName = &"") -> bool:
 
 
 ## Every hider standing still too long, made to taunt; and the meter on the way there.
-func _advance_taunts() -> void:
-	if taunts == null or phase != Phase.SEEK or _round == null:
+func _on_taunt_due(id: StringName, now: float) -> void:
+	var player: HsPlayer = players[id]
+	var played := taunts.taunt(id, now, &"", true, _tick + int(player.entity_id % 997))
+	if played.is_empty():
 		return
-
-	var now := _now()
-	var due: Array[Variant] = _round.taunts(players, sides, taunts, now, config.show_taunt_meter, taunts.get_script() == GSPropTaunts)
-
-	for id: StringName in due:
-		var player: HsPlayer = players[id]
-		var played := taunts.taunt(id, now, &"", true, _tick + int(player.entity_id % 997))
-
-		if played.is_empty():
-			continue
-
-		player.points += int(played["points"])
-		player.taunting_id = played["id"]
-
-		if progress != null:
-			progress.on_taunted(id, true)
-
-		taunted.emit(id, played["id"], true)
-		bots.on_taunted(id)
+	player.points += int(played["points"])
+	player.taunting_id = played["id"]
+	if progress != null:
+		progress.on_taunted(id, true)
+	taunted.emit(id, played["id"], true)
+	bots.on_taunted(id)
 
 
 ## The last hiders given away: everybody still hidden is marked once few enough are left or
 ## little enough time is.
-func _advance_beacons() -> void:
-	var hiders_left := alive_on(HIDERS)
-	var on := phase == Phase.SEEK and hiders_left > 0 and (
-		(config.beacon_hiders_left > 0 and hiders_left <= config.beacon_hiders_left)
-		or (config.beacon_seconds_left > 0.0 and round_limit() - seek_elapsed <= config.beacon_seconds_left)
-	)
-
-	# Shown now and then rather than held (`beacon_every`), counted from when it began.
-	if not on:
-		_beacon_since = -1.0
-	elif config.beacon_every > 0.0:
-		if _beacon_since < 0.0:
-			_beacon_since = seek_elapsed
-		on = fmod(seek_elapsed - _beacon_since, config.beacon_every) < config.beacon_reveal
-
-	if _round != null:
-		_round.mark(players, sides, on)
-
-
 ## Somebody below the map has fallen. A height test, not a trigger volume: something falling
 ## fast crosses a thin trigger between two ticks without ever being inside it.
 func _watch_world() -> void:
