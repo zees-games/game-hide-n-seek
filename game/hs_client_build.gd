@@ -9,7 +9,6 @@ const CHANNEL := "hs.client"
 var ragdolls: GSPlayerRagdolls = null
 
 
-static var _who: RefCounted = GSNativeHooks.make(&"GSSimSides", "the camera fades no other player's body")
 
 
 func _build_ragdolls() -> void:
@@ -108,7 +107,7 @@ func _build_camera() -> void:
 	# you. It rides the camera wherever the camera goes.
 	_fade = GSCameraFade.new()
 	_fade.name = "Fade"
-	_fade.bodies_fn = _other_players
+	_fade.bodies_fn = GSSimSides.fade_bodies.bind(self)
 	camera.add_child(_fade)
 
 	if not game.view_rules.changed.is_connected(_on_view_rules_changed):
@@ -174,11 +173,6 @@ func toggle_view() -> void:
 
 	if audio != null:
 		var _heard := audio.click()
-
-
-## Everybody but this player, for the camera fade.
-func _other_players() -> Array:
-	return _who.others(game.players, player) if game != null and _who != null else []
 
 
 ## The server changed `mp_forceview`: the view it allows now.
