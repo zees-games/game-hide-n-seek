@@ -18,6 +18,7 @@ func _init() -> void:
 
 
 ## One peer's whole list in one call to gs-sim.
+@warning_ignore("native_method_override")
 func _evaluate_into(out: Variant, observer: Object, all: Variant, _context: Dictionary) -> void:
 	if _native != null:
 		_native.fill(out, observer, all, game)
