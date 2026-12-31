@@ -311,7 +311,7 @@ func _test_free_roam() -> void:
 	var id := hider.player_id
 	_check(game.spectate_rules.roaming_permitted() and game.spectate.manager.rules == game.spectate_rules,
 		"the game's rules allow roaming and are the manager's own")
-	var playing := game.spectate.toggle_roam(id)
+	var playing: GSResult = game.spectate.toggle_roam(id)
 	_check(not playing.ok and playing.error.code == GSError.CODE_STATE and not game.spectate.can_roam(id),
 		"a viewer who is still playing cannot roam")
 	_check(game.catch(id, seeker.player_id, HsGame.CAUGHT_TAG), "a hider is caught and sits out")
@@ -328,7 +328,7 @@ func _test_free_roam() -> void:
 	_check(game.spectate.toggle_roam(id).ok and not game.spectate.is_roaming(id), "the key again goes back to a player")
 
 	var _off := game.spectate_rules.set_cvar("mp_freeroam", "0")
-	var refused := game.spectate.toggle_roam(id)
+	var refused: GSResult = game.spectate.toggle_roam(id)
 	_check(not refused.ok and refused.error.code == GSError.CODE_FORBIDDEN and not game.spectate.is_roaming(id),
 		"mp_freeroam 0 refuses it")
 	var _on := game.spectate_rules.set_cvar("mp_freeroam", "1")

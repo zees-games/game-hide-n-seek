@@ -6,7 +6,7 @@ const HsEvents := preload("hs_events.gd")
 ## None is a per-tick intent (moving is the input packet, ordered against its tick): "my world exists", "taunt", "I want to watch somebody else". Nothing here can catch anybody.
 
 const NAME := &"hs.request"
-const _kind_limit := HsEvents.Ask.size()
+var _kind_limit: int = HsEvents.Ask.size()
 const KIND_BITS := 4
 const MAX_BODY := 256
 

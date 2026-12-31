@@ -5,7 +5,7 @@ const HsEvents := preload("hs_events.gd")
 ## Anything the authority tells a client that is not a snapshot. Reliable, to clients.
 
 const NAME := &"hs.event"
-const _kind_limit := HsEvents.Kind.size()
+var _kind_limit: int = HsEvents.Kind.size()
 const KIND_BITS := 5
 ## Room for the largest MAP a reader accepts ([constant HsEvents.MAP_BYTES]) and its length.
 ## A body past the cap is read as EMPTY with no error: at 4096, hs_park with its toys (4100 bytes) delivered a MAP of nothing. headless_net round-trips the largest size.
