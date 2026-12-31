@@ -4,27 +4,6 @@ extends "hs_net_bridge_state.gd"
 
 
 
-func _on_round_began(number: int, _layout_id: StringName) -> void:
-	_broadcast(HsEvents.Kind.ROUND, HsEvents.write_round(number, true, 0))
-
-
-func _on_round_over(number: int, winner: int, why: String) -> void:
-	_broadcast(HsEvents.Kind.ROUND, HsEvents.write_round(number, false, winner, why))
-
-
-func _on_phase_changed(phase: int) -> void:
-	_broadcast(HsEvents.Kind.PHASE, HsEvents.write_phase(phase))
-
-
-
-func _on_player_died(player_id: StringName, by: StringName, why: StringName) -> void:
-	var who: HsPlayer = game.players.get(player_id) if game != null else null
-	_broadcast(HsEvents.Kind.DEATH, HsEvents.write_death(
-		session_of(player_id), session_of(by) if by != &"" else 0, why,
-		who.death if who != null else null
-	))
-
-
 ## A view changed on the server. Told to its owner only, because who somebody is watching is private;
 ## a stand-in (peer zero) is told nothing, which `_tell` guarantees.
 func _on_spectate_changed(player_id: String) -> void:
@@ -44,17 +23,6 @@ func _on_spectate_changed(player_id: String) -> void:
 	_tell(peer_id, HsEvents.Kind.SPECTATE, HsEvents.write_spectate(
 		session_id, int(view.mode), target, killer, view.death_position
 	))
-
-
-## Text for one player: a refusal, a rate limit, a command's reply. Sent to the one person who asked, because
-## "you are talking too fast" is nobody else's business.
-func notice(peer_id: int, text: String) -> void:
-	_tell(peer_id, HsEvents.Kind.NOTICE, HsEvents.write_notice(text))
-
-
-## One routed line to one peer. What [GSGameServices] sends through, via the link.
-func send_chat(peer_id: int, wire: Dictionary) -> void:
-	_tell(peer_id, HsEvents.Kind.CHAT, HsEvents.write_chat(wire))
 
 
 ## Somebody who is out asked to look at somebody else; the server's list, the server's rule. A refusal goes back as a notice rather than

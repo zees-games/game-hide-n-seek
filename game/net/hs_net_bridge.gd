@@ -93,16 +93,10 @@ func _wire_server() -> void:
 	game.round_over.connect(_on_round_over)
 	game.phase_changed.connect(_on_phase_changed)
 	game.player_died.connect(_on_player_died)
-	game.side_changed.connect(func(id: StringName, side: int) -> void:
-		_broadcast(HsEvents.Kind.TEAM, HsEvents.write_team(session_of(id), side))
-	)
-	game.taunted.connect(func(id: StringName, taunt_id: StringName, forced: bool) -> void:
-		_broadcast(HsEvents.Kind.TAUNT, HsEvents.write_taunt(session_of(id), taunt_id, forced)))
-	game.door_used.connect(func(index: int, open: bool, flip: bool, tick: int, _by: StringName) -> void:
-		_broadcast(HsEvents.Kind.DOOR, HsEvents.write_door(index, open, flip, tick)))
-	game.caught.connect(func(id: StringName, by: StringName, how: StringName) -> void:
-		_broadcast(HsEvents.Kind.CAUGHT, HsEvents.write_caught(
-			session_of(id), session_of(by) if by != &"" else 0, how)))
+	game.side_changed.connect(_on_side_changed)
+	game.taunted.connect(_on_taunted)
+	game.door_used.connect(_on_door_used)
+	game.caught.connect(_on_caught)
 	# To the one who asked, never broadcast: a refusal is that person's business.
 	game.refused.connect(func(id: StringName, why: String) -> void:
 		var peer_id := peer_for_player(session_of(id))
@@ -276,44 +270,6 @@ func _on_world_rebuilt() -> void:
 
 
 
-func _on_request(message: GSNetMessage) -> void:
-	var ask := message as HsRequest
-
-	if ask == null or net == null or not net.is_server:
-		return
-
-	# [b]From the message, which gs-net stamped from the TRANSPORT.[/b] A peer id inside a
-	# body is a claim; `sender_peer_id` is what the socket said, which is the only version
-	# of it a server may act on.
-	var peer_id := ask.sender_peer_id
-
-	match ask.kind:
-		HsEvents.Ask.READY:
-			_admit(peer_id)
-		HsEvents.Ask.SAY:
-			var said := HsEvents.read_say(ask.reader())
-
-			if bool(said["ok"]):
-				# Emitted rather than acted on: everything about what a line means is
-				# [GSChatRouter]'s, and the router is the module's.
-				say_requested.emit(
-					peer_id, StringName(str(said["channel"])), str(said["text"])
-				)
-		HsEvents.Ask.SPECTATE:
-			var step := HsEvents.read_ask_spectate(ask.reader())
-
-			if bool(step["ok"]):
-				_spectate_step(peer_id, int(step["direction"]))
-		HsEvents.Ask.ROAM:
-			_spectate_roam(peer_id)
-		HsEvents.Ask.FLASHLIGHT:
-			var _switched := game.toggle_flashlight(player_key(player_for_peer(peer_id)))
-		HsEvents.Ask.TAUNT:
-			var asked := HsEvents.read_ask_taunt(ask.reader())
-			if bool(asked["ok"]):
-				var _said := game.taunt(player_key(player_for_peer(peer_id)), asked["taunt_id"])
-
-
 ## Everything in the world, to one peer, once its own copy exists. On READY and not on connect: gs-server's signon finishes and THEN the client
 ## builds its scene, so JOIN and MAP sent at connect land on a node that does not exist yet.
 func _admit(peer_id: int) -> void:
@@ -410,69 +366,10 @@ func _on_event(message: GSNetMessage) -> void:
 			_release_entity(session_id)
 			game.remove_player(player_key(session_id))
 			roster_changed.emit(session_id)
-		HsEvents.Kind.TEAM:
-			_apply_team(reader)
-		HsEvents.Kind.CLOCK:
-			_apply_clock(reader)
 		HsEvents.Kind.ROUND:
 			_apply_round(reader)
-		HsEvents.Kind.PHASE:
-			var moved := HsEvents.read_phase(reader)
-
-			if bool(moved["ok"]):
-				game.phase = int(moved["phase"])
-				game.phase_elapsed = 0.0
-
-				phase_received.emit(int(moved["phase"]))
-		HsEvents.Kind.DEATH:
-			_apply_death(reader)
-		HsEvents.Kind.CHAT:
-			var wire := HsEvents.read_chat(reader)
-
-			if bool(wire["ok"]):
-				chat_received.emit(wire)
-		HsEvents.Kind.NOTICE:
-			var text := HsEvents.read_notice(reader)
-
-			if bool(text["ok"]):
-				notice_received.emit(str(text["text"]))
 		HsEvents.Kind.SPECTATE:
 			_apply_spectate(reader)
-		HsEvents.Kind.TAUNT:
-			var heard := HsEvents.read_taunt(reader)
-
-			if bool(heard["ok"]):
-				taunt_received.emit(int(heard["player_id"]), heard["taunt_id"], bool(heard["forced"]))
-		HsEvents.Kind.DOOR:
-			var door := HsEvents.read_door(reader)
-
-			if bool(door["ok"]) and game.map != null and game.map.doors != null \
-					and int(door["index"]) < game.map.doors.count():
-				game.apply_door(int(door["index"]), bool(door["open"]), bool(door["flip"]), int(door["tick"]))
-				door_received.emit(int(door["index"]), bool(door["open"]), int(door["tick"]))
-		HsEvents.Kind.CAUGHT:
-			var got := HsEvents.read_caught(reader)
-
-			if bool(got["ok"]):
-				var who: HsPlayer = game.players.get(player_key(int(got["player_id"])))
-				if who != null:
-					who.caught = true
-					who.sight_meter = 0.0
-				caught_received.emit(int(got["player_id"]), int(got["by"]), got["how"])
-
-func _apply_team(reader: GSNetReader) -> void:
-	var side := HsEvents.read_team(reader)
-
-	if bool(side["ok"]):
-		var id := player_key(int(side["player_id"]))
-		game.sides[id] = int(side["team"])
-
-		if game.players.has(id):
-			(game.players[id] as HsPlayer).team = int(side["team"])
-
-		roster_changed.emit(int(side["player_id"]))
-
-
 func _apply_round(reader: GSNetReader) -> void:
 	var round_info := HsEvents.read_round(reader)
 
@@ -492,21 +389,6 @@ func _apply_round(reader: GSNetReader) -> void:
 			bool(round_info["began"]),
 			int(round_info["winner"]),
 			str(round_info["why"])
-		)
-
-
-func _apply_death(reader: GSNetReader) -> void:
-	var death := HsEvents.read_death(reader)
-
-	if bool(death["ok"]):
-		# The fall goes on the player before anybody hears of the death, so the client
-		# that draws it reads the server's pick.
-		var fell: HsPlayer = game.players.get(player_key(int(death["player_id"]))) \
-			if game != null else null
-		if fell != null and death.has("death"):
-			fell.death = death["death"]
-		death_received.emit(
-			int(death["player_id"]), int(death["by"]), death["why"]
 		)
 
 
