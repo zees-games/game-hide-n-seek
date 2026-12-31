@@ -3,9 +3,6 @@ extends GSNetBehaviour
 const HsPlayer := preload("../hs_player.gd")
 const HsSeatWire := preload("hs_seat_wire.gd")
 
-## Hooks whose work moved into gs-sim: declaring one no longer changes anything, so it is said once.
-const MOVED: Array[StringName] = [&"_adopt", &"_forget_the_path"]
-
 ## What a networked player replicates: the movement state, their health, and the numbers a hider needs about itself.
 ## The movement half is [GSFpsNetSync.state_specs], gs-player-controller's own table (type names are STRINGS so the addon can describe a layout without naming gs-net). The game fields are the server's decisions about a player, which a client must not work out for itself.
 ## Which side somebody is on is not here: it changes once a round, and arrives reliably in a JOIN and a TEAM. A per-tick property for what changes per tick, an event for what changes on a decision.
@@ -89,46 +86,3 @@ var last_state_tick: int = -1
 ## Both halves of a tick, a peer's command and the step, in gs-sim. The server and the predictor call it directly; the two
 ## methods below are for a script that calls or extends them.
 var _work: RefCounted = HsSeatWire.player_work
-
-
-func _register_net_vars() -> void:
-	use_net_work(_work, "hs_player_net.gd")
-	GSNativeHooks.moved(self, GSNativeHooks.stock(self, "hs_player_net.gd"), MOVED, "player snapshots", "pull, _net_state_applied or _net_interpolated")
-
-	for spec in GSFpsNetSync.state_specs():
-		var declaration := replicate(spec["property"], GSNetVar.Type[spec["type"]])
-
-		if int(spec["bits"]) > 0:
-			declaration.bits(int(spec["bits"]))
-
-		if bool(spec["interpolated"]):
-			declaration.interpolated()
-
-		if spec["property"] == &"net_crouch":
-			declaration.range_of(0.0, 1.0)
-
-	# Owner-only jump timers, appended after the movement specs (declaration order is wire order).
-	# Guarded: a shell without API 10 has no GSFpsNetSync.rewind_specs().
-	if GSAddonApi.build_level("gs_player_controller") >= 10:
-		for spec in GSFpsNetSync.rewind_specs():
-			var _timers := replicate(spec["property"], GSNetVar.Type[spec["type"]]).bits(int(spec["bits"])).to_owner_only()
-
-	# Only the server (HsGame, HsServices) writes these, never the owner's prediction: server-driven, so a bump is not a misprediction.
-	replicate(&"net_health", GSNetVar.Type.FLOAT_RANGE).range_of(0.0, 1000.0).bits(12).server_driven()
-	replicate(&"net_max_health", GSNetVar.Type.FLOAT_RANGE).range_of(0.0, 1000.0).bits(14).server_driven()
-	replicate(&"net_points", GSNetVar.Type.UINT).bits(16).server_driven()
-	replicate(&"net_ping", GSNetVar.Type.UINT).bits(10).server_driven()
-	replicate(&"net_watching", GSNetVar.Type.BOOL).server_driven()
-	var _meter := replicate(&"net_taunt_meter", GSNetVar.Type.FLOAT_RANGE).range_of(0.0, 1.0).bits(7).to_owner_only().server_driven()
-	var _seen := replicate(&"net_sight_meter", GSNetVar.Type.FLOAT_RANGE).range_of(0.0, 1.0).bits(7).to_owner_only().server_driven()
-	var _held := replicate(&"net_held", GSNetVar.Type.BOOL).to_owner_only().server_driven()
-	replicate(&"net_caught", GSNetVar.Type.BOOL).server_driven()
-
-	# Per-player state rather than an event, so both survive what an event does not: a client joining after the admin typed `beacon`, a lost snapshot, a field re-laid at the top of a round are baselines the next snapshot corrects.
-	# The blind goes to its owner alone, since an opponent receiving it would know the moment somebody could not see.
-	# No relevance change for a beacon, unlike game-fatal-contact: every player here is already always relevant (`HsNetBridge`), and setting `always_relevant` back to false would drop the player from every snapshot.
-	var _blind := replicate(&"net_blind", GSNetVar.Type.BOOL).to_owner_only().server_driven()
-	replicate(&"net_beacon", GSNetVar.Type.BOOL).server_driven()
-	replicate(&"net_marked", GSNetVar.Type.BOOL).server_driven()
-	replicate(&"net_flashlight", GSNetVar.Type.BOOL).server_driven()
-	replicate(&"net_warp", GSNetVar.Type.UINT).bits(4).server_driven()
