@@ -5,6 +5,7 @@ const HsEvents := preload("hs_events.gd")
 ## Anything the authority tells a client that is not a snapshot. Reliable, to clients.
 
 const NAME := &"hs.event"
+const _kind_limit := HsEvents.Kind.size()
 const KIND_BITS := 5
 ## Room for the largest MAP a reader accepts ([constant HsEvents.MAP_BYTES]) and its length.
 ## A body past the cap is read as EMPTY with no error: at 4096, hs_park with its toys (4100 bytes) delivered a MAP of nothing. headless_net round-trips the largest size.
@@ -22,23 +23,6 @@ func _init(p_kind: int = 0, p_body: PackedByteArray = PackedByteArray()) -> void
 
 func _type_name() -> StringName:
 	return NAME
-
-
-func _write(writer: GSNetWriter) -> void:
-	writer.write_uint(kind, KIND_BITS)
-	writer.write_bytes(body)
-
-
-func _read(reader: GSNetReader) -> void:
-	kind = reader.read_uint(KIND_BITS)
-	body = reader.read_bytes(MAX_BODY)
-
-
-func _validate() -> GSResult:
-	if kind < 0 or kind >= HsEvents.Kind.size():
-		return GSResult.fail(GSError.CODE_INVALID, "Unknown event kind %d." % kind)
-
-	return GSResult.success(true)
 
 
 ## Whether every [enum HsEvents.Kind] fits in [constant KIND_BITS]. What a check reads: the writer

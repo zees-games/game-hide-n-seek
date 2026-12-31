@@ -46,24 +46,6 @@ func _on_spectate_changed(player_id: String) -> void:
 	))
 
 
-func ensure_game_ticked(tick: int) -> void:
-	if HsSeatWire.net != null:
-		HsSeatWire.net.ensure_ticked(self, tick)
-
-
-func client_tick(tick: int, command: GSFpsCommand) -> void:
-	if HsSeatWire.net != null:
-		HsSeatWire.net.client_tick(self, tick, command if command != null else GSFpsCommand.new(), INPUT_COPIES, HsGame.Phase.SEEK)
-
-
-
-func receive_input(peer_id: int, payload: PackedByteArray) -> GSResult:
-	if HsSeatWire.net == null:
-		return GSResult.fail(GSError.CODE_FORBIDDEN, "No native match code.")
-
-	return HsSeatWire.net.receive_input(net, _player_of_peer, peer_id, payload, ACK_BYTES)
-
-
 ## Text for one player: a refusal, a rate limit, a command's reply. Sent to the one person who asked, because
 ## "you are talking too fast" is nobody else's business.
 func notice(peer_id: int, text: String) -> void:
@@ -73,34 +55,6 @@ func notice(peer_id: int, text: String) -> void:
 ## One routed line to one peer. What [GSGameServices] sends through, via the link.
 func send_chat(peer_id: int, wire: Dictionary) -> void:
 	_tell(peer_id, HsEvents.Kind.CHAT, HsEvents.write_chat(wire))
-
-
-## A voice frame, in either direction. Not an [HsEvent]: voice is fifty packets a second and every event is reliable, and the message registry
-## seals and hashes its message set, so an opaque fifty-hertz blob does not belong in it; [GSVoicePacket] has its own header and validation.
-func receive_voice(peer_id: int, payload: PackedByteArray) -> GSResult:
-	if payload.is_empty():
-		return GSResult.fail(GSError.CODE_INVALID, "An empty voice frame.")
-
-	if net != null and net.is_server:
-		if peer_id <= 0 or player_for_peer(peer_id) == 0:
-			# A peer with nobody in the world. Refused rather than relayed: the router
-			# stamps the speaker from this id, so relaying one that belongs to nobody puts
-			# a voice in the game with no name on it.
-			return GSResult.fail(
-				GSError.CODE_FORBIDDEN, "That peer has nobody in the world."
-			)
-
-		# One path or the other, never both: [GSGameModule] assigns `voice_relay_fn` to the services layer's `relay_voice`, and a game that also
-		# connected `voice_requested` to the same router would relay every frame twice, doubling the rate limit and reversing sequence numbers.
-		if voice_relay_fn.is_valid():
-			voice_relay_fn.call(peer_id, payload)
-		else:
-			voice_requested.emit(peer_id, payload)
-
-		return GSResult.success(null)
-
-	voice_arrived.emit(payload)
-	return GSResult.success(null)
 
 
 ## Somebody who is out asked to look at somebody else; the server's list, the server's rule. A refusal goes back as a notice rather than

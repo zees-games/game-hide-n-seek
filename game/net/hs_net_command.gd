@@ -23,66 +23,12 @@ var view_back: int = -1
 var view_span: int = 0
 
 
-func _write(writer: GSNetWriter) -> void:
-	move.write(writer)
-	# Appended after the movement, as every addition to this wire is. One bit when there is no view.
-	var lagged := view_lag_q >= 0
-	writer.write_bool(lagged)
-	if lagged:
-		writer.write_uint(clampi(view_lag_q, 0, MAX_VIEW_LAG_Q), VIEW_LAG_BITS)
-		var bracketed := view_back >= 0
-		writer.write_bool(bracketed)
-		if bracketed:
-			writer.write_uint(clampi(view_back, 0, (1 << VIEW_BACK_BITS) - 1), VIEW_BACK_BITS)
-			writer.write_uint(clampi(view_span, 0, (1 << VIEW_SPAN_BITS) - 1), VIEW_SPAN_BITS)
-
-
-## [method _read] as rows of kind, bits, min and max ([code]GSNetReader.Field[/code] by number), so gs-sim reads a packet's commands in one call.
-## Change it with [method _write]: a debug build says so when the two differ.
-const _WIRE_ROWS: PackedFloat64Array = [
-	14, 4, 0, 0, 0, VIEW_LAG_BITS, 0, 0, 14, 2, 0, 0, 0, VIEW_BACK_BITS, 0, 0, 0, VIEW_SPAN_BITS, 0, 0,
-]
-const _WIRE_NAMES: PackedStringArray = ["", "view_lag_q", "", "view_back", "view_span"]
-
-
 func _wire_layout() -> PackedFloat64Array:
-	# Empty with an older gs-player-controller: _read reads.
-	return move.call(&"wire_layout", _WIRE_ROWS) if move.has_method(&"wire_layout") else PackedFloat64Array()  # perf-lint: allow dynamic_call once per script, an older addon lacks it
+	return stock_layout()
 
 
 func _wire_names() -> PackedStringArray:
-	return move.call(&"wire_names", "move", _WIRE_NAMES) if move.has_method(&"wire_names") else PackedStringArray()  # perf-lint: allow dynamic_call once per script, an older addon lacks it
-
-
-func _read(reader: GSNetReader) -> void:
-	move = GSFpsCommand.new()
-	move.read(reader)
-	view_lag_q = -1
-	view_back = -1
-	view_span = 0
-	if reader.read_bool():
-		view_lag_q = reader.read_uint(VIEW_LAG_BITS)
-		if reader.read_bool():
-			view_back = reader.read_uint(VIEW_BACK_BITS)
-			view_span = reader.read_uint(VIEW_SPAN_BITS)
-
-
-## Not optional. Quantisation bounds each field; it cannot bound the relationship between
-## them, and a move vector of (1, 1) is 41% more speed than anybody else — a hider who crosses
-## a room before a seeker can turn round.
-func _sanitise() -> void:
-	move.sanitise()
-	view_lag_q = clampi(view_lag_q, -1, MAX_VIEW_LAG_Q)
-	view_back = clampi(view_back, -1, (1 << VIEW_BACK_BITS) - 1)
-	view_span = clampi(view_span, 0, (1 << VIEW_SPAN_BITS) - 1)
-
-
-## A silent player lets go: the default neutralises `move`, and the view claim is dropped with it.
-func _neutralise() -> void:
-	super()
-	view_lag_q = -1
-	view_back = -1
-	view_span = 0
+	return stock_names()
 
 
 func _equals(other: GSNetInput) -> bool:

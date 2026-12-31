@@ -276,12 +276,6 @@ func _on_world_rebuilt() -> void:
 
 
 
-func server_tick(tick: int) -> void:
-	if HsSeatWire.net != null:
-		HsSeatWire.net.server_tick(self, tick, CLOCK_EVERY, HsEvents.Kind.CLOCK)
-
-
-
 func _on_request(message: GSNetMessage) -> void:
 	var ask := message as HsRequest
 

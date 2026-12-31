@@ -1,4 +1,13 @@
-extends GSGameNetIo
+extends GSSimHsBridge
+
+const _io_result := GSResult
+const Movement := GSFpsNetSync
+const FpsCommand := GSFpsCommand
+const Death := GSPlayerDeath
+const CHAT_KINDS := GSChatMessage.KIND_NAMES
+var net: GSNetManager = null
+var link: Node = null
+var rtt_source: Callable = Callable()
 ## The signals, state and wire helpers of [HsNetBridge] (a base layer, split off for size); never used on its own.
 
 
@@ -344,18 +353,6 @@ func toy_count() -> int:
 	return n
 
 
-func _clock_body() -> PackedByteArray:
-	return HsEvents.write_clock(
-		game.round_number,
-		game.phase_elapsed,
-		game.seek_elapsed,
-		game.phase,
-		game.alive_on(HsGame.HIDERS),
-		game.alive_on(HsGame.SEEKERS),
-		game.sides_are_playable()
-	)
-
-
 func _join_body(session_id: int) -> PackedByteArray:
 	var behaviour: HsPlayerNet = _behaviours.get(session_id)
 
@@ -369,26 +366,6 @@ func _join_body(session_id: int) -> PackedByteArray:
 		game.team_of(behaviour.player.player_id),
 		behaviour.player.avatar
 	)
-
-
-## To every peer that has said it is ready, and nobody else. An empty body is dropped rather than sent: it means an encoder was handed something
-## already gone, and a zero-length event decodes on the far end as a valid message about nothing.
-func _broadcast(kind: int, body: PackedByteArray) -> void:
-	if net == null or not net.is_server or body.is_empty():
-		return
-
-	for peer_id in _ready_peers.keys():
-		_tell(int(peer_id), kind, body)
-
-
-## One peer, and never zero: `net.send(msg, 0)` is a BROADCAST in gs-net, so passing a missing peer id straight
-## through would send one player's private message to everybody.
-func _tell(peer_id: int, kind: int, body: PackedByteArray) -> void:
-	if peer_id <= 0 or net == null or body.is_empty():
-		return
-
-	net.send(HsEvent.new(kind, body), peer_id)
-
 
 
 func ask_ready() -> void:
@@ -422,15 +399,6 @@ func ask_taunt(taunt_id: StringName = &"") -> void:
 	_ask(HsEvents.Ask.TAUNT, HsEvents.write_ask_taunt(taunt_id))
 
 
-func _ask(kind: int, body: PackedByteArray) -> void:
-	if net == null or net.is_server:
-		return
-
-	net.send(HsRequest.new(kind, body), 1)
-
-
-## Puts the whole client (world, every controller and the ENGINE) on the server's rate. The engine matters: at 60 against 128 the simulation
-## stayed correct but ran in bursts, so the camera moved unevenly. A server never calls this; its rate is `sv_tickrate`.
 func _adopt_tick_rate(rate: int) -> void:
 	if net == null or net.is_server or game == null or rate <= 0 or rate == game.tick_rate:
 		return
@@ -562,18 +530,3 @@ func _claim_local_player() -> void:
 		"session": local_player_id, "net_id": mine.identity.net_id,
 	})
 	var _changed := net.registry.change_owner(mine.identity.net_id, claimed)
-
-
-func _apply_clock(reader: GSNetReader) -> void:
-	var clock := HsEvents.read_clock(reader)
-
-	if not bool(clock["ok"]):
-		return
-
-	game.round_number = int(clock["round"])
-	game.phase_elapsed = float(clock["elapsed"])
-	game.seek_elapsed = float(clock["seek_elapsed"])
-	game.phase = int(clock["phase"])
-	game.remote_hiders = int(clock["hiders"])
-	game.remote_seekers = int(clock["seekers"])
-	game.remote_playable = bool(clock["playable"])

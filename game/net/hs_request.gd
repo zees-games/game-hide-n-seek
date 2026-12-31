@@ -6,6 +6,7 @@ const HsEvents := preload("hs_events.gd")
 ## None is a per-tick intent (moving is the input packet, ordered against its tick): "my world exists", "taunt", "I want to watch somebody else". Nothing here can catch anybody.
 
 const NAME := &"hs.request"
+const _kind_limit := HsEvents.Ask.size()
 const KIND_BITS := 4
 const MAX_BODY := 256
 
@@ -21,23 +22,6 @@ func _init(p_kind: int = 0, p_body: PackedByteArray = PackedByteArray()) -> void
 
 func _type_name() -> StringName:
 	return NAME
-
-
-func _write(writer: GSNetWriter) -> void:
-	writer.write_uint(kind, KIND_BITS)
-	writer.write_bytes(body)
-
-
-func _read(reader: GSNetReader) -> void:
-	kind = reader.read_uint(KIND_BITS)
-	body = reader.read_bytes(MAX_BODY)
-
-
-func _validate() -> GSResult:
-	if kind < 0 or kind >= HsEvents.Ask.size():
-		return GSResult.fail(GSError.CODE_INVALID, "Unknown request kind %d." % kind)
-
-	return GSResult.success(true)
 
 
 ## Whether every [enum HsEvents.Ask] fits in [constant KIND_BITS]. What a check reads: the writer
