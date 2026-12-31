@@ -178,14 +178,15 @@ func players_on(side: int) -> Array[HsPlayer]:
 	if _who != null:
 		out.assign(_who.on(players, sides, side))
 	return out
-## Whether a player's client is still behind its loading cover: `func(player_key: StringName) -> bool`.
+## Whether a player's client is still behind its loading cover: `func(userid: int) -> bool`, the module's own `is_loading`.
 ## Unset (offline, a suite, a bot) nobody is loading; a covered client is neither caught nor drawn
 ## to seek nor allowed to catch, but still counts as alive.
 var loading_fn: Callable = Callable()
 
 
 func is_loading(id: StringName) -> bool:
-	return loading_fn.is_valid() and bool(loading_fn.call(id))
+	var key := String(id)
+	return key.begins_with("u") and loading_fn.is_valid() and bool(loading_fn.call(key.substr(1).to_int()))
 
 
 ## How many of a side are up and in the round.

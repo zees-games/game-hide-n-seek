@@ -87,8 +87,7 @@ func _game_load() -> GSResult:
 
 	# Nobody is caught or drawn to seek behind a loading cover: the roster is GSGameModule's,
 	# so ask it by userid (a bot's key has none, and the roster holds nobody it did not seat).
-	world.loading_fn = func(key: StringName) -> bool:
-		return is_loading(HsNetBridge.session_of(key))
+	world.loading_fn = is_loading
 
 	add_command("hs_status", _cmd_status, "Show the round, the map and who is caught")
 	add_command("hs_net", _cmd_net, "Show what the netcode is doing")

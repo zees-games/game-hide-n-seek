@@ -119,7 +119,7 @@ func _test_loading_cover() -> void:
 	await _cover_lifts(link, roster, userid)
 	_cover_then_catches(key, hider, seeker)
 
-	_check(not bool(game.loading_fn.call(&"bot7")) and not bool(game.loading_fn.call(&"u99999")),
+	_check(not game.is_loading(&"bot7") and not game.is_loading(&"u99999"),
 		"a bot, or a seat the roster does not hold, is never loading")
 
 	link.disconnect_from_server("done")
