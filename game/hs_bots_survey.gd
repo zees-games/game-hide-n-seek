@@ -95,20 +95,13 @@ func _prepare() -> void:
 		_islands_joined = true
 		_join_islands()
 
-	# The annotation is a job: stepped a fixed number of slices each tick (never by the clock, so
+	# The annotation is a job: gs-sim runs a fixed number of its slices each tick (never by the clock, so
 	# a seeded round plays the same), and the hiders wait for it as they waited for the bake.
 	if _job == null and not _job_done:
-		_job = _begin_annotation(map, doc)
 		_job_steps = 0
-	if _job != null:
-		var stepped := Time.get_ticks_usec()
-		for _i in range(ANNOTATE_STEPS_PER_TICK):
-			_job_steps += 1
-			if not _job.step():
-				break
-		annotate_ms += (Time.get_ticks_usec() - stepped) / 1000.0
-		if _job.state == GSJob.State.RUNNING or _job.state == GSJob.State.PENDING:
-			return
+		_job = _begin_annotation(map, doc)
+	if _job != null and not _job.is_settled():
+		return
 
 	_finish_survey(key, map, doc)
 

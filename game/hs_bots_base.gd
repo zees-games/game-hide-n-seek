@@ -10,10 +10,6 @@ const SURVEY_POINTS := 260
 const SURVEY_PROPS := 160
 const WATCHERS := 80
 
-## Annotator slices stepped each tick while it runs: fixed, so a seeded round starts the hide at
-## the same tick wherever the frames fall.
-const ANNOTATE_STEPS_PER_TICK := 6
-
 const DROP_MAX := 2.0
 
 ## Metres between two links along one stretch of edge (the annotator's default is 2).
