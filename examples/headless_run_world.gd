@@ -493,7 +493,7 @@ func _test_joiners() -> void:
 func _told(interest: HsInterest, observer: GSNetIdentity, entity: GSNetIdentity) -> bool:
 	var all: Array[GSNetIdentity] = [entity]
 	var out: Array[GSNetIdentity] = []
-	interest._evaluate_into(out, observer, all, {})
+	interest.call(&"_evaluate_into", out, observer, all, {})
 	return out.has(entity)
 
 
