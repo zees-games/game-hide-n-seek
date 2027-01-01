@@ -480,8 +480,6 @@ func remove_player(player_id: StringName) -> void:
 
 
 
-## After everybody moved: a player who came down onto another's head hurts them (cvars `sv_stomp*`, off by
-## default), and bounces. Server-side; a client sees the health arrive.
 # native-twin: GSSimHideRound.resolve_stomps
 ## [param player] came down on [param victim_id]: the damage, and the bounce when it was taken.
 func _on_stomped(player: HsPlayer, victim_id: int) -> void:

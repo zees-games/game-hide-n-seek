@@ -223,7 +223,6 @@ func flashlight_conf() -> GSFlashlightConfig:
 	return flashlight_config
 
 
-## A new map sets everybody's light by the map (dark ones start lit). Server side.
 # native-twin: GSSimHideRound.light_up
 ## Whether whoever's light the map now sets starts with it on: asked once for all of them.
 func _on_lights_asked() -> bool:
