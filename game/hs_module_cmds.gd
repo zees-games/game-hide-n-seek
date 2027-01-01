@@ -95,9 +95,9 @@ func _build_vote(world: HsGame) -> void:
 ## The callables the map vote asks the game and the server through.
 func _wire_vote_hooks(world: HsGame) -> void:
 	vote.commands_spec_fn = world.rotation_commands
-	vote.in_rotation_fn = func(id: StringName) -> bool: return world.catalogue.in_rotation(id)
+	vote.in_rotation_fn = func(id: StringName) -> bool: return world.catalogue.in_rotation(id)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	vote.rotation_order_fn = func() -> Array: return world.catalogue.rotation_order
-	vote.maps_fn = func() -> Array:
+	vote.maps_fn = func() -> Array:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var out: Array = []
 
 		for id in world.catalogue.playable(world.config.map_ids):
@@ -124,7 +124,7 @@ func _wire_vote_hooks(world: HsGame) -> void:
 			var _said: Variant = chat.call("announce", line, HsServices.CH_ALL)
 		elif server != null:
 			server.broadcast_message(line)
-	vote.is_admin_fn = func(voter: StringName) -> bool:
+	vote.is_admin_fn = func(voter: StringName) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var session: GSClientSession = server.session_by_userid(String(voter).to_int()) if server != null else null
 		return session != null and session.has_permission(GSAdminFlags.CHANGEMAP)
 	vote.ballot_fn = func(state: Dictionary) -> void:
@@ -137,7 +137,7 @@ func _wire_vote_hooks(world: HsGame) -> void:
 			server.send_notice(session, GSNotice.make(
 				&"", "", float(state.get("seconds", -1.0)), MAP_BALLOT_TOPIC, data
 			))
-	vote.people_fn = func(voter: StringName) -> Dictionary:
+	vote.people_fn = func(voter: StringName) -> Dictionary:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var session: GSClientSession = server.session_by_userid(String(voter).to_int()) if server != null else null
 
 		if session == null:

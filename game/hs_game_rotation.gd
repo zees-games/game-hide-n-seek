@@ -86,7 +86,7 @@ func apply_rotation() -> void:
 
 	# Ids the mirror has not seen (a pack map subscribed since) are out of a file's rotation
 	# unless it matches them, which needs a re-apply; the next apply_rotation does that.
-	catalogue.in_rotation_fn = func(id: StringName) -> bool: return bool(marks.get(id, true))
+	catalogue.in_rotation_fn = func(id: StringName) -> bool: return bool(marks.get(id, true))  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	catalogue.rotation_order = _rot.order.duplicate()
 
 

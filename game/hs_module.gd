@@ -350,7 +350,7 @@ func _start_workbench(world: HsGame) -> void:
 	workbench.restart_round_fn = func(_args: Variant) -> GSResult:
 		world.start()
 		return GSResult.success("round restarted")
-	workbench.permit_fn = func(actor: Variant, flag: String) -> bool:
+	workbench.permit_fn = func(actor: Variant, flag: String) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		return admin_permit.is_valid() and actor is String and bool(admin_permit.call(actor, flag))
 	for set: GSProfileSet in world.config_binder.profile_sets():
 		workbench.add_set(set, "Game settings: %s" % set.rel_path.trim_prefix("config_"))
@@ -494,7 +494,7 @@ func _wire_progress(world: HsGame) -> void:
 	# Filed under gs-game's stable per-server key (guests too), so it outlives the connection
 	# and a restart; see [HsProgress].
 	if world.progress != null:
-		world.progress.durable_key_fn = func(id: StringName) -> String:
+		world.progress.durable_key_fn = func(id: StringName) -> String:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 			var session: GSClientSession = server.session_by_userid(HsNetBridge.session_of(id)) \
 				if server != null else null
 			return String(stats_feed.key_for(session)) if session != null and stats_feed != null else ""
