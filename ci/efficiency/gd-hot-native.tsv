@@ -33,7 +33,7 @@ game/hs_bots_survey.gd::_finish_annotation::hot_gdscript	23
 game/hs_bots_survey.gd::_finish_survey::hot_gdscript	17
 game/hs_bots_survey.gd::_join_islands::hot_gdscript	16
 game/hs_bots_survey.gd::_los::hot_gdscript	1
-game/hs_bots_survey.gd::_prepare::hot_gdscript	33
+game/hs_bots_survey.gd::_prepare::hot_gdscript	26
 game/hs_bots_survey.gd::_random_survey::hot_gdscript	18
 game/hs_bots_survey.gd::_spawns_joined::hot_gdscript	3
 game/hs_bots_survey.gd::_walkable_spots::hot_gdscript	8
