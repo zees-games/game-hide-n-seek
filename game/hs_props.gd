@@ -252,6 +252,7 @@ static func _collect(node: Node, parent: Transform3D, into: Array) -> void:
 		_collect(child, here, into)
 
 
+# hot-script: rules cached after the first load. Per-tick work here: WRITE IT IN RUST.
 static func _scene(model_path: String) -> PackedScene:
 	if model_path == "":
 		return null
