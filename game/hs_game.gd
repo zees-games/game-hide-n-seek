@@ -344,6 +344,7 @@ func _build_taunts() -> void:
 
 ## Puts somebody in the world. [param wanted_side] is a side, or 0 to be placed.
 ## Somebody who joins while the seekers are out seeks: a hider dropped into a half-over round has had no time to hide, and benching them leaves them watching for minutes.
+# hot-script: rules runs on a player, entity or button event. Per-tick work here: WRITE IT IN RUST.
 func add_player(
 	player_id: StringName,
 	display_name: String,

@@ -184,6 +184,7 @@ func players_on(side: int) -> Array[HsPlayer]:
 var loading_fn: Callable = Callable()
 
 
+# hot-script: rules runs at setup, on a setting change or on a command. Per-tick work here: WRITE IT IN RUST.
 func is_loading(id: StringName) -> bool:
 	var key := String(id)
 	return key.begins_with("u") and loading_fn.is_valid() and bool(loading_fn.call(key.substr(1).to_int()))

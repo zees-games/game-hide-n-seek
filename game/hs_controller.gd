@@ -36,6 +36,7 @@ var _unthrown_tick: int = -1
 ## Whether a toy throws this person on [param tick], asked before it: the state must not change in between.
 ## gs-sim answers this and the two hooks below itself (`walk_hooks.rs`) and calls them only on a class that overrides them;
 ## a parent call from such a class lands here.
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func is_thrown(tick: int) -> bool:
 	return GSSimToyWalk.is_thrown(self, tick)
 
