@@ -211,8 +211,7 @@ func _build_netcode() -> GSResult:
 		if audio != null:
 			var _denied := audio.deny())
 	if link != null and link.has_method("ping_ms"):
-		bridge.rtt_source = func() -> float:
-			return float(maxi(0, int(link.call("ping_ms"))))
+		bridge.rtt_source = GSSimStatic.of(&"GSSimLinkRtt", &"heartbeat").bind(link)
 
 	GSLog.result(CHANNEL, "chat and voice", chat.attach(bridge))
 
