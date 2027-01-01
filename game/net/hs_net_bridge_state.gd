@@ -1,9 +1,9 @@
 extends GSSimHsBridge
 
-const _io_result := GSResult
-const _identity_type := GSNetIdentity
-const _avatar_type := GSAvatar
-const _toy_type := GSGameToyNet
+var _io_result: Variant = GSResult
+var _identity_type: Variant = GSNetIdentity
+var _avatar_type: Variant = GSAvatar
+var _toy_type: Variant = GSGameToyNet
 const Movement := GSFpsNetSync
 const FpsCommand := GSFpsCommand
 const Death := GSPlayerDeath
